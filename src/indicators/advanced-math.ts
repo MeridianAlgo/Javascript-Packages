@@ -64,7 +64,6 @@ export class AdvancedMath {
     private static getWeights(d: number, threshold: number): number[] {
         const weights: number[] = [1];
         let k = 1;
-        // eslint-disable-next-line no-constant-condition
         while (true) {
             const w = -weights[weights.length - 1] * (d - k + 1) / k;
             if (Math.abs(w) < threshold) break;

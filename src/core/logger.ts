@@ -24,7 +24,7 @@ export class ConsoleLogger implements Logger {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   debug(message: string, meta?: any): void {
     if (this.shouldLog('debug')) {
-      // eslint-disable-next-line no-console, @typescript-eslint/no-explicit-any
+      // eslint-disable-next-line no-console
       console.debug(`[DEBUG] ${message}`, meta || '');
     }
   }
@@ -32,7 +32,7 @@ export class ConsoleLogger implements Logger {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   info(message: string, meta?: any): void {
     if (this.shouldLog('info')) {
-      // eslint-disable-next-line no-console, @typescript-eslint/no-explicit-any
+      // eslint-disable-next-line no-console
       console.info(`[INFO] ${message}`, meta || '');
     }
   }
@@ -40,7 +40,7 @@ export class ConsoleLogger implements Logger {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   warn(message: string, meta?: any): void {
     if (this.shouldLog('warn')) {
-      // eslint-disable-next-line no-console, @typescript-eslint/no-explicit-any
+      // eslint-disable-next-line no-console
       console.warn(`[WARN] ${message}`, meta || '');
     }
   }
@@ -48,7 +48,7 @@ export class ConsoleLogger implements Logger {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   error(message: string, meta?: any): void {
     if (this.shouldLog('error')) {
-      // eslint-disable-next-line no-console, @typescript-eslint/no-explicit-any
+      // eslint-disable-next-line no-console
       console.error(`[ERROR] ${message}`, meta || '');
     }
   }

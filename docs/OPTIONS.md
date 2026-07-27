@@ -56,6 +56,85 @@ const iv = impliedVolatility(marketPrice, S, K, T, r, 'call');
 
 `impliedVolatility` tries Newton-Raphson first (fast), falls back to Brent (robust).
 
+## Binomial Trees (American Exercise)
+
+Cox-Ross-Rubinstein lattice for payoffs where exercise timing matters —
+American puts and calls on dividend payers. Inputs match `blackScholesPrice`.
+
+```ts
+import { binomialPrice, binomialGreeks, earlyExercisePremium } from 'meridianalgo';
+
+const params = { S: 100, K: 100, T: 1, r: 0.05, sigma: 0.3, q: 0.02 };
+
+binomialPrice(params, 'put', { steps: 1000 });                       // European: 10.12
+binomialPrice(params, 'put', { steps: 1000, exercise: 'american' }); // American: 10.47
+earlyExercisePremium(params, 'put', { steps: 1000 });                // 0.3492
+
+binomialGreeks(params, 'call', { steps: 1000 });
+// { delta, gamma, theta, vega, rho }
+```
+
+- `steps` defaults to 500 and must be at least 3; accuracy improves roughly as
+  `1 / steps`, so 1000+ steps for pricing and 2000+ to match closed-form values
+  to the cent.
+- `exercise` defaults to `'european'`, which converges to Black-Scholes.
+- Delta, gamma and theta are read off the tree nodes; vega and rho are central
+  finite differences, on the same per-unit scale as `blackScholesGreeks`.
+- `earlyExercisePremium` compares American and European values on an identical
+  tree, so discretisation error cancels: it is zero for a call whose dividend
+  yield does not exceed the risk-free rate, and positive for American puts.
+
+## Exotic Options
+
+Closed-form pricing for single barriers, digitals and average-price Asians. All
+use continuous monitoring and the same input convention as Black-Scholes, with
+cost of carry `b = r - q`.
+
+### Barrier options
+
+```ts
+import { barrierOption } from 'meridianalgo';
+
+const params = { S: 100, K: 100, T: 1, r: 0.05, sigma: 0.3, q: 0.02, H: 85 };
+
+barrierOption(params, 'put', 'down', 'in');    // down-and-in put
+barrierOption(params, 'put', 'down', 'out');   // down-and-out put
+barrierOption({ ...params, rebate: 3 }, 'put', 'down', 'out');
+```
+
+The signature is `barrierOption(inputs, type, direction, kind)` where
+`direction` is `'down'` or `'up'` and `kind` is `'in'` or `'out'` — all eight
+Reiner-Rubinstein combinations. With no rebate, knock-in plus knock-out
+reprices the vanilla option exactly (in-out parity). A barrier already breached
+at inception settles immediately: a knock-in becomes the vanilla, a knock-out
+pays the rebate.
+
+### Digitals
+
+```ts
+import { cashOrNothing, assetOrNothing } from 'meridianalgo';
+
+cashOrNothing(params, 'call', 10);   // pays 10 if it expires in the money
+assetOrNothing(params, 'call');      // pays one unit of the underlying
+```
+
+A vanilla call replicates as `assetOrNothing - K * cashOrNothing`.
+
+### Asian options
+
+```ts
+import { geometricAsian, arithmeticAsian } from 'meridianalgo';
+
+geometricAsian(params, 'call');    // Kemna-Vorst, exact under geometric averaging
+arithmeticAsian(params, 'call');   // Turnbull-Wakeman moment matching
+```
+
+Averaging damps the terminal distribution, so both trade below the vanilla, and
+the arithmetic average dominates the geometric one. `geometricAsian` is also the
+standard control variate for Monte-Carlo pricing of arithmetic Asians. The
+Turnbull-Wakeman approximation loses accuracy when `sigma * sqrt(T)` is large —
+use the [Monte Carlo engine](#monte-carlo-engine) in that regime.
+
 ## OptionChain
 
 Manage a strikes × expiries grid.

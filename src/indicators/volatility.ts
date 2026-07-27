@@ -10,6 +10,14 @@
  */
 
 import { Indicators } from './indicators';
+import { rollingMeanVar, rollingSum } from './rolling';
+
+const ANNUALIZATION = Math.sqrt(252);
+
+/** Trailing window sums of a per-bar term, trimmed to the aligned output slice. */
+function windowedTerms(terms: number[], period: number): number[] {
+  return rollingSum(terms, period).slice(period - 1);
+}
 
 /**
  * Keltner Channels
@@ -179,19 +187,10 @@ export function historicalVolatility(
 
   const volatilityValues: number[] = [];
 
+  const { variance } = rollingMeanVar(returns, period);
   for (let i = period - 1; i < returns.length; i++) {
-    const slice = returns.slice(i - period + 1, i + 1);
-    const mean = slice.reduce((sum, val) => sum + val, 0) / period;
-    const variance = slice.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / (period - 1);
-    const stdDev = Math.sqrt(variance);
-    
-    let volatility = stdDev;
-    if (annualized) {
-      // Annualize by multiplying by square root of trading periods per year (252)
-      volatility *= Math.sqrt(252);
-    }
-    
-    volatilityValues.push(volatility);
+    const stdDev = Math.sqrt(variance[i]);
+    volatilityValues.push(annualized ? stdDev * ANNUALIZATION : stdDev);
   }
 
   // Pad the beginning with NaN to match input length
@@ -223,22 +222,12 @@ export function parkinsonVolatility(
 
   if (high.length < period) return [];
 
-  const volatilityValues: number[] = [];
-
-  for (let i = period - 1; i < high.length; i++) {
-    let sum = 0;
-    for (let j = i - period + 1; j <= i; j++) {
-      sum += Math.pow(Math.log(high[j] / low[j]), 2);
-    }
-    
-    let volatility = Math.sqrt(sum / (4 * Math.log(2) * period));
-    
-    if (annualized) {
-      volatility *= Math.sqrt(252);
-    }
-    
-    volatilityValues.push(volatility);
-  }
+  const terms = high.map((h, i) => Math.log(h / low[i]) ** 2);
+  const scale = 4 * Math.log(2) * period;
+  const volatilityValues = windowedTerms(terms, period).map((sum) => {
+    const volatility = Math.sqrt(sum / scale);
+    return annualized ? volatility * ANNUALIZATION : volatility;
+  });
 
   // Pad the beginning with NaN to match input length
   const padLength = high.length - volatilityValues.length;
@@ -273,25 +262,16 @@ export function garmanKlassVolatility(
 
   if (open.length < period) return [];
 
-  const volatilityValues: number[] = [];
-
   const k = 2 * Math.log(2) - 1;
-  for (let i = period - 1; i < open.length; i++) {
-    let sum = 0;
-    for (let j = i - period + 1; j <= i; j++) {
-      const hl = Math.log(high[j] / low[j]);
-      const co = Math.log(close[j] / open[j]);
-      sum += 0.5 * hl * hl - k * co * co;
-    }
-
-    let volatility = Math.sqrt(Math.max(0, sum / period));
-    
-    if (annualized) {
-      volatility *= Math.sqrt(252);
-    }
-    
-    volatilityValues.push(volatility);
-  }
+  const terms = open.map((o, i) => {
+    const hl = Math.log(high[i] / low[i]);
+    const co = Math.log(close[i] / o);
+    return 0.5 * hl * hl - k * co * co;
+  });
+  const volatilityValues = windowedTerms(terms, period).map((sum) => {
+    const volatility = Math.sqrt(Math.max(0, sum / period));
+    return annualized ? volatility * ANNUALIZATION : volatility;
+  });
 
   // Pad the beginning with NaN to match input length
   const padLength = open.length - volatilityValues.length;
@@ -326,24 +306,15 @@ export function rogersSatchellVolatility(
 
   if (open.length < period) return [];
 
-  const volatilityValues: number[] = [];
-
-  for (let i = period - 1; i < open.length; i++) {
-    let sum = 0;
-    for (let j = i - period + 1; j <= i; j++) {
-      const term1 = Math.log(high[j] / open[j]) * Math.log(high[j] / close[j]);
-      const term2 = Math.log(low[j] / open[j]) * Math.log(low[j] / close[j]);
-      sum += term1 + term2;
-    }
-    
-    let volatility = Math.sqrt(sum / period);
-    
-    if (annualized) {
-      volatility *= Math.sqrt(252);
-    }
-    
-    volatilityValues.push(volatility);
-  }
+  const terms = open.map((o, i) => {
+    const term1 = Math.log(high[i] / o) * Math.log(high[i] / close[i]);
+    const term2 = Math.log(low[i] / o) * Math.log(low[i] / close[i]);
+    return term1 + term2;
+  });
+  const volatilityValues = windowedTerms(terms, period).map((sum) => {
+    const volatility = Math.sqrt(sum / period);
+    return annualized ? volatility * ANNUALIZATION : volatility;
+  });
 
   // Pad the beginning with NaN to match input length
   const padLength = open.length - volatilityValues.length;
@@ -378,47 +349,26 @@ export function yangZhangVolatility(
 
   if (open.length < period) return [];
 
+  // Per-bar terms, computed once; the first bar has no previous close and stays NaN.
+  const overnightReturns = open.map((o, i) => (i === 0 ? NaN : Math.log(o / close[i - 1])));
+  const closeToCloseReturns = close.map((c, i) => (i === 0 ? NaN : Math.log(c / close[i - 1])));
+  const gkTerms = open.map((o, i) => {
+    const term1 = Math.log(high[i] / close[i]) ** 2 / 2;
+    const term2 = Math.log(low[i] / close[i]) ** 2 / 2;
+    const term3 = Math.log(close[i] / o) ** 2;
+    return Math.max(0, term1 - term2 - term3);
+  });
+
+  const gkSum = rollingSum(gkTerms, period);
+  const overnight = rollingMeanVar(overnightReturns, period);
+  const closeToClose = rollingMeanVar(closeToCloseReturns, period);
+
   const volatilityValues: number[] = [];
-
   for (let i = period - 1; i < open.length; i++) {
-    // Calculate overnight returns
-    const overnightReturns: number[] = [];
-    for (let j = i - period + 1; j <= i; j++) {
-      overnightReturns.push(Math.log(open[j] / close[j - 1]));
-    }
-
-    // Calculate close-to-close returns
-    const closeToCloseReturns: number[] = [];
-    for (let j = i - period + 1; j <= i; j++) {
-      closeToCloseReturns.push(Math.log(close[j] / close[j - 1]));
-    }
-
-    // Calculate Garman-Klass volatility
-    let gkSum = 0;
-    for (let j = i - period + 1; j <= i; j++) {
-      const term1 = Math.pow(Math.log(high[j] / close[j]), 2) / 2;
-      const term2 = Math.pow(Math.log(low[j] / close[j]), 2) / 2;
-      const term3 = Math.pow(Math.log(close[j] / open[j]), 2);
-      gkSum += Math.max(0, term1 - term2 - term3);
-    }
-    const gkVol = gkSum / period;
-
-    // Calculate overnight volatility
-    const overnightMean = overnightReturns.reduce((sum, val) => sum + val, 0) / period;
-    const overnightVar = overnightReturns.reduce((sum, val) => sum + Math.pow(val - overnightMean, 2), 0) / (period - 1);
-
-    // Calculate close-to-close volatility
-    const closeToCloseMean = closeToCloseReturns.reduce((sum, val) => sum + val, 0) / period;
-    const closeToCloseVar = closeToCloseReturns.reduce((sum, val) => sum + Math.pow(val - closeToCloseMean, 2), 0) / (period - 1);
-
-    // Yang-Zhang volatility
-    let volatility = Math.sqrt(overnightVar + gkVol + closeToCloseVar);
-    
-    if (annualized) {
-      volatility *= Math.sqrt(252);
-    }
-    
-    volatilityValues.push(volatility);
+    const volatility = Math.sqrt(
+      overnight.variance[i] + gkSum[i] / period + closeToClose.variance[i],
+    );
+    volatilityValues.push(annualized ? volatility * ANNUALIZATION : volatility);
   }
 
   // Pad the beginning with NaN to match input length

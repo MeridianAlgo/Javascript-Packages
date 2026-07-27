@@ -74,7 +74,7 @@ export function impliedVolBrent(
 
   let c = a;
   let fc = fa;
-  let s = b;
+  let s: number;
   let d = b - a;
   let mflag = true;
 

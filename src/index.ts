@@ -19,7 +19,14 @@ export * from './strategies';
 export * from './backtest';
 
 // Risk Management
-export { PerformanceMetrics as RiskPerformanceMetrics } from './risk/performance';
+export { RiskMetrics } from './risk/metrics';
+// Exported under both names: `PerformanceMetrics` is the class's own name and
+// what the documentation uses; `RiskPerformanceMetrics` is kept for callers who
+// already import the disambiguated alias.
+export {
+  PerformanceMetrics,
+  PerformanceMetrics as RiskPerformanceMetrics,
+} from './risk/performance';
 export { StressTesting } from './risk/stress-testing';
 export { PerformanceAttribution } from './risk/attribution';
 export * from './risk/advanced';
@@ -52,8 +59,14 @@ export * from './execution';
 // Finance (TVM, Bonds)
 export * from './finance';
 
-// Options (Black-Scholes, IV, OptionChain)
+// Options (Black-Scholes, IV, binomial trees, exotics, OptionChain)
 export * from './options';
+
+// Interest rates (discount curves, swaps, FRAs, bootstrapping)
+export * from './rates';
+
+// FX (covered interest parity, cross rates, carry, Garman-Kohlhagen)
+export * from './fx';
 
 // Stochastic models (GBM, Heston, Merton, CIR, Monte Carlo)
 export * from './stochastic';

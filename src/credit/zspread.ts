@@ -43,7 +43,6 @@ export function zSpread(
     if (Math.abs(p) < tol) return mid;
     if (p * pLo < 0) {
       hi = mid;
-      pHi = p;
     } else {
       lo = mid;
       pLo = p;

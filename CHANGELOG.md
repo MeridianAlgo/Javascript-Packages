@@ -5,6 +5,101 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.15.0] - 2026-07-27
+
+### Added
+
+**Interest rates (`src/rates/`)** — a new module for linear rate products.
+- `DiscountCurve`: log-linear discount factors (piecewise-constant instantaneous
+  forwards), continuous zero rates, continuous and simple forward rates,
+  cashflow present values, and parallel `shift` for risk.
+- `bootstrapSwapCurve`: builds a curve from par swap quotes, interpolating rates
+  onto the payment grid and solving discount factors forward. The curve reprices
+  its own input quotes exactly.
+- Swaps: `paymentSchedule`, `swapAnnuity`, `parSwapRate`, `swapNpv` (payer and
+  receiver), `swapDv01`.
+- FRAs: `fraRate`, `fraValue`. Plus `compoundedOvernightRate` for SOFR/ESTR-style
+  compounded settings.
+
+**Foreign exchange (`src/fx/`)** — a new module.
+- `fxForward`, `forwardPoints`, `coveredInterestParityDeviation`,
+  `impliedForeignRate` (cross-currency basis), `crossRate`, `carryTradeReturn`,
+  `fxForwardValue`.
+- `fxOptionPrice` / `fxOptionGreeks`: Garman-Kohlhagen currency options.
+
+**American options (`src/options/binomial.ts`)**.
+- `binomialPrice`: Cox-Ross-Rubinstein lattice with `european` or `american`
+  exercise; converges to Black-Scholes for European payoffs.
+- `binomialGreeks`: delta, gamma and theta read off the tree, vega and rho by
+  central difference, on the same scale as `blackScholesGreeks`.
+- `earlyExercisePremium`: American minus European on an identical tree, so
+  discretisation error cancels.
+
+**Exotic options (`src/options/exotics.ts`)**.
+- `barrierOption`: all eight Reiner-Rubinstein single-barrier types with
+  rebates. Knock-in plus knock-out reprices the vanilla exactly (in-out parity,
+  verified across types, directions and strikes).
+- `cashOrNothing`, `assetOrNothing` digitals.
+- `geometricAsian` (Kemna-Vorst closed form) and `arithmeticAsian`
+  (Turnbull-Wakeman moment matching).
+
+### Changed (Performance)
+
+Rolling-window indicators are now `O(n)` in the series length and independent of
+the lookback period, via a shared `src/indicators/rolling.ts` (monotonic-deque
+extrema, incremental sums, incremental mean/variance, incremental WMA).
+
+- Rolling extrema (`donchianChannels`, `ichimoku`, `aroon`, `choppinessIndex`,
+  `fisherTransform`) now use a monotonic deque instead of rescanning the window.
+- `parkinsonVolatility`, `garmanKlassVolatility`, `rogersSatchellVolatility` and
+  `yangZhangVolatility` precompute per-bar terms once and roll the sums;
+  `yangZhang` no longer allocates three arrays per bar.
+- `historicalVolatility` uses an incremental mean/variance instead of
+  `slice` + two `reduce` passes.
+- `massIndex`, `vortex`, `ultimateOscillator` use rolling sums;
+  `hullMovingAverage` uses an incremental weighted sum.
+- Measured on 200,000 bars (Node 24): Parkinson volatility at period 100 runs in
+  ~18 ms versus ~146 ms before (~8x), and stays at ~16 ms at period 500 (~44x)
+  where the old implementation took ~709 ms.
+
+### Fixed
+- **`RiskMetrics` is now exported from the package root.** It is referenced
+  throughout the README and the risk documentation but was missing from
+  `src/index.ts`, so `import { RiskMetrics } from 'meridianalgo'` failed.
+- **`PerformanceMetrics` is exported under its own name** as well as the
+  existing `RiskPerformanceMetrics` alias, matching every documented example.
+- **`require('meridianalgo')` works again on modern Node.** `yahoo-finance2`
+  dropped its CommonJS build in 2.14.0, which broke every CJS consumer of the
+  package root. The dependency is now constrained to `>=2.13.3 <2.14.0`.
+- `YahooAdapter` fetch failures now attach the original error as `cause` instead
+  of discarding it.
+- Removed dead assignments in the bisection loops of `yieldToMaturity`,
+  `zSpread` and `bootstrapHazardCurve`.
+
+### Changed (Tooling & docs)
+- Migrated to **ESLint 10** with flat config (`eslint.config.mjs`), clearing five
+  advisory paths from the dependency tree. `npm run lint` now also covers
+  `examples/`, and the repository is lint-clean at zero warnings.
+- Dependencies refreshed: `@typescript-eslint/*` 8.65, `ts-jest` 29.4.12,
+  `tsc-alias` 1.9.1, `@types/node` 20.19.43, `rimraf` 6.
+- TypeScript target and lib raised to **ES2022** (Node 18+ supports it fully).
+- `docs/API.md` rewritten as an accurate module-by-module map; every exported
+  name in it is verified against the built package.
+- Corrected the README strategy example, which documented constructor classes
+  (`new MeanReversionStrategy(...)`) that never existed — the real API is the
+  `meanReversion`/`momentum`/`trendFollowing`/`pairsTrading` factory functions
+  with `StrategyComposer.blend`.
+- New guides: [`docs/RATES.md`](docs/RATES.md), [`docs/FX.md`](docs/FX.md), and
+  binomial/exotics sections in [`docs/OPTIONS.md`](docs/OPTIONS.md).
+- New examples: `examples/rates-and-fx.ts`, `examples/exotic-options.ts`
+  (`npm run example:rates`, `npm run example:exotics`).
+- Test suite grows from 258 to 330 passing tests.
+
+### Known issues
+- `npm audit` reports advisories in `brace-expansion` reached only through
+  Jest's internal `glob`/`test-exclude` chain. They are development-only, do not
+  affect the published `dist`, and require an upstream Jest release to clear.
+
 ## [3.14.0] - 2026-06-29
 
 ### Added

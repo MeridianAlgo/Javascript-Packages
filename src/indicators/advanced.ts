@@ -3,6 +3,8 @@
  * Choppiness, ConnorsRSI, Mass Index, Fisher Transform, Coppock, DPO, Elder Ray, Pivot Points.
  */
 
+import { rollingArgExtreme, rollingMax, rollingMin, rollingSum, rollingWma } from './rolling';
+
 export interface OHLC {
   open: number;
   high: number;
@@ -27,25 +29,6 @@ const ema = (xs: readonly number[], n: number): number[] => {
   const k = 2 / (n + 1);
   out[0] = xs[0];
   for (let i = 1; i < xs.length; i++) out[i] = xs[i] * k + out[i - 1] * (1 - k);
-  return out;
-};
-
-const rollingMax = (xs: readonly number[], n: number): number[] => {
-  const out: number[] = new Array(xs.length).fill(NaN);
-  for (let i = n - 1; i < xs.length; i++) {
-    let m = -Infinity;
-    for (let j = i - n + 1; j <= i; j++) m = Math.max(m, xs[j]);
-    out[i] = m;
-  }
-  return out;
-};
-const rollingMin = (xs: readonly number[], n: number): number[] => {
-  const out: number[] = new Array(xs.length).fill(NaN);
-  for (let i = n - 1; i < xs.length; i++) {
-    let m = Infinity;
-    for (let j = i - n + 1; j <= i; j++) m = Math.min(m, xs[j]);
-    out[i] = m;
-  }
   return out;
 };
 
@@ -204,15 +187,11 @@ export function keltnerChannels(
 export function aroon(candles: readonly OHLC[], period = 25): { up: number[]; down: number[] } {
   const up: number[] = new Array(candles.length).fill(NaN);
   const down: number[] = new Array(candles.length).fill(NaN);
+  const maxIdx = rollingArgExtreme(candles.map((c) => c.high), period + 1, 'max');
+  const minIdx = rollingArgExtreme(candles.map((c) => c.low), period + 1, 'min');
   for (let i = period; i < candles.length; i++) {
-    let maxIdx = i - period;
-    let minIdx = i - period;
-    for (let j = i - period; j <= i; j++) {
-      if (candles[j].high > candles[maxIdx].high) maxIdx = j;
-      if (candles[j].low < candles[minIdx].low) minIdx = j;
-    }
-    up[i] = (100 * (period - (i - maxIdx))) / period;
-    down[i] = (100 * (period - (i - minIdx))) / period;
+    up[i] = (100 * (period - (i - maxIdx[i]))) / period;
+    down[i] = (100 * (period - (i - minIdx[i]))) / period;
   }
   return { up, down };
 }
@@ -220,20 +199,14 @@ export function aroon(candles: readonly OHLC[], period = 25): { up: number[]; do
 // ─── Choppiness Index ──────────────────────────────────────────────────────
 
 export function choppinessIndex(candles: readonly OHLC[], period = 14): number[] {
-  const tr = trueRange(candles);
+  const sumTR = rollingSum(trueRange(candles), period);
+  const highs = rollingMax(candles.map((c) => c.high), period);
+  const lows = rollingMin(candles.map((c) => c.low), period);
   const out: number[] = new Array(candles.length).fill(NaN);
   for (let i = period - 1; i < candles.length; i++) {
-    let sumTR = 0;
-    let h = -Infinity;
-    let l = Infinity;
-    for (let j = i - period + 1; j <= i; j++) {
-      sumTR += tr[j];
-      h = Math.max(h, candles[j].high);
-      l = Math.min(l, candles[j].low);
-    }
-    const range = h - l;
-    if (range > 0 && sumTR > 0) {
-      out[i] = (100 * Math.log10(sumTR / range)) / Math.log10(period);
+    const range = highs[i] - lows[i];
+    if (range > 0 && sumTR[i] > 0) {
+      out[i] = (100 * Math.log10(sumTR[i] / range)) / Math.log10(period);
     }
   }
   return out;
@@ -308,20 +281,7 @@ export function massIndex(candles: readonly OHLC[], period = 25): number[] {
   const e1 = ema(range, 9);
   const e2 = ema(e1, 9);
   const ratio = e1.map((v, i) => (e2[i] === 0 ? NaN : v / e2[i]));
-  const out: number[] = new Array(candles.length).fill(NaN);
-  for (let i = period - 1; i < candles.length; i++) {
-    let sum = 0;
-    let valid = true;
-    for (let j = i - period + 1; j <= i; j++) {
-      if (Number.isNaN(ratio[j])) {
-        valid = false;
-        break;
-      }
-      sum += ratio[j];
-    }
-    if (valid) out[i] = sum;
-  }
-  return out;
+  return rollingSum(ratio, period);
 }
 
 // ─── Fisher Transform ──────────────────────────────────────────────────────
@@ -329,16 +289,14 @@ export function massIndex(candles: readonly OHLC[], period = 25): number[] {
 export function fisherTransform(candles: readonly OHLC[], period = 10): number[] {
   const high = candles.map((c) => c.high);
   const low = candles.map((c) => c.low);
+  const highs = rollingMax(high, period);
+  const lows = rollingMin(low, period);
   const out: number[] = new Array(candles.length).fill(NaN);
   let value = 0;
   let fish = 0;
   for (let i = period - 1; i < candles.length; i++) {
-    let h = -Infinity;
-    let l = Infinity;
-    for (let j = i - period + 1; j <= i; j++) {
-      h = Math.max(h, high[j]);
-      l = Math.min(l, low[j]);
-    }
+    const h = highs[i];
+    const l = lows[i];
     const price = (high[i] + low[i]) / 2;
     const denom = Math.max(h - l, 1e-9);
     const x = ((price - l) / denom - 0.5) * 2;
@@ -437,14 +395,13 @@ export function vortex(candles: readonly OHLC[], period = 14): VortexResult {
     vmPlus[i] = Math.abs(candles[i].high - candles[i - 1].low);
     vmMinus[i] = Math.abs(candles[i].low - candles[i - 1].high);
   }
+  const sTR = rollingSum(tr, period);
+  const sP = rollingSum(vmPlus, period);
+  const sM = rollingSum(vmMinus, period);
   for (let i = period; i < n; i++) {
-    let sTR = 0, sP = 0, sM = 0;
-    for (let j = i - period + 1; j <= i; j++) {
-      sTR += tr[j]; sP += vmPlus[j]; sM += vmMinus[j];
-    }
-    if (sTR !== 0) {
-      viPlus[i] = sP / sTR;
-      viMinus[i] = sM / sTR;
+    if (sTR[i] !== 0) {
+      viPlus[i] = sP[i] / sTR[i];
+      viMinus[i] = sM[i] / sTR[i];
     }
   }
   return { viPlus, viMinus };
@@ -480,14 +437,14 @@ export function ultimateOscillator(
     bp[i] = candles[i].close - low;
     tr[i] = high - low;
   }
-  const avg = (i: number, period: number): number => {
-    let sBP = 0, sTR = 0;
-    for (let j = i - period + 1; j <= i; j++) { sBP += bp[j]; sTR += tr[j]; }
-    return sTR === 0 ? 0 : sBP / sTR;
-  };
+  const ratios = [short, medium, long].map((period) => {
+    const sBP = rollingSum(bp, period);
+    const sTR = rollingSum(tr, period);
+    return sBP.map((v, i) => (sTR[i] === 0 ? 0 : v / sTR[i]));
+  });
+  const [rShort, rMedium, rLong] = ratios;
   for (let i = long; i < n; i++) {
-    const a = avg(i, short), b = avg(i, medium), c = avg(i, long);
-    out[i] = (100 * (4 * a + 2 * b + c)) / 7;
+    out[i] = (100 * (4 * rShort[i] + 2 * rMedium[i] + rLong[i])) / 7;
   }
   return out;
 }
@@ -510,23 +467,12 @@ export function trix(closes: readonly number[], period = 15): number[] {
 
 // ─── Hull Moving Average ─────────────────────────────────────────────────────
 
-const wma = (xs: readonly number[], n: number): number[] => {
-  const out: number[] = new Array(xs.length).fill(NaN);
-  const denom = (n * (n + 1)) / 2;
-  for (let i = n - 1; i < xs.length; i++) {
-    let acc = 0;
-    for (let j = 0; j < n; j++) acc += xs[i - j] * (n - j);
-    out[i] = acc / denom;
-  }
-  return out;
-};
-
 /** Hull Moving Average: low-lag, smooth trend follower. */
 export function hullMovingAverage(closes: readonly number[], period = 16): number[] {
   const half = Math.max(1, Math.floor(period / 2));
   const sqrtN = Math.max(1, Math.round(Math.sqrt(period)));
-  const wmaHalf = wma(closes, half);
-  const wmaFull = wma(closes, period);
+  const wmaHalf = rollingWma(closes, half);
+  const wmaFull = rollingWma(closes, period);
   const raw = closes.map((_, i) =>
     Number.isNaN(wmaHalf[i]) || Number.isNaN(wmaFull[i]) ? NaN : 2 * wmaHalf[i] - wmaFull[i],
   );

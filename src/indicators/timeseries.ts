@@ -34,7 +34,6 @@ export class TimeSeriesAnalysis {
   /**
    * Perform ARIMA modeling for time series forecasting
    */
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   static async arima(data: number[], config: ARIMAConfig, _forecastSteps: number = 1): Promise<{
     fitted: number[];
     forecast: number[];
@@ -233,7 +232,6 @@ export class TimeSeriesAnalysis {
     return { params, residuals };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   private static generateFittedValues(original: number[], _params: number[], _config: ARIMAConfig): number[] {
     // Simplified fitted value generation
     return original.map(val => val * 0.95);
@@ -241,10 +239,9 @@ export class TimeSeriesAnalysis {
 
   private static generateForecast(lastValues: number[], params: number[], steps: number): number[] {
     const forecast: number[] = [];
-    let current = lastValues[lastValues.length - 1];
 
     for (let i = 0; i < steps; i++) {
-      current = params.reduce((acc, param, idx) => acc + param * (lastValues[lastValues.length - 1 - idx] || 0), 0);
+      const current = params.reduce((acc, param, idx) => acc + param * (lastValues[lastValues.length - 1 - idx] || 0), 0);
       forecast.push(current);
     }
 

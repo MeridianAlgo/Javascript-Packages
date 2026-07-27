@@ -58,7 +58,7 @@ export class YahooAdapter implements DataAdapter {
     } catch (error) {
       // eslint-disable-next-line no-console
       console.error(`Error fetching data for ${symbol}:`, error);
-      throw new Error(`Failed to fetch data from Yahoo Finance: ${error}`);
+      throw new Error(`Failed to fetch data from Yahoo Finance: ${error}`, { cause: error });
     }
   }
 }

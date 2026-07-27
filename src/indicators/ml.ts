@@ -234,7 +234,6 @@ export class DataPreprocessor {
     const trainData = data.slice(0, trainSize);
     const trainLabels = labels.slice(0, trainSize);
     const testData = data.slice(trainSize);
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const testLabels = labels.slice(trainSize);
 
     return { trainData, trainLabels, testData, testLabels };

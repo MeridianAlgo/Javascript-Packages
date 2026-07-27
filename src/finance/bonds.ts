@@ -102,7 +102,6 @@ export function yieldToMaturity(
     if (Math.abs(p) < tol || (hi - lo) / 2 < tol) return y;
     if (p * pLo < 0) {
       hi = y;
-      pHi = p;
     } else {
       lo = y;
       pLo = p;

@@ -19,7 +19,6 @@ export class BlackLittermanModel {
      */
     static calculatePosterior(
         equilibriumReturns: Record<string, number>,
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
         covarianceMatrix: number[][],
         views: InvestorView[],
         // eslint-disable-next-line @typescript-eslint/no-unused-vars

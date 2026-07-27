@@ -30,9 +30,11 @@ If you are new to MeridianAlgo, start here:
 
 ## Derivatives & Fixed Income
 
-- **[Options & Greeks](./OPTIONS.md)** — Black-Scholes, implied vol, full and higher-order Greeks, option chains.
+- **[Options & Greeks](./OPTIONS.md)** — Black-Scholes, implied vol, full and higher-order Greeks, binomial trees for American exercise, barriers, digitals, Asians, option chains.
 - **[Stochastic Models](./STOCHASTIC.md)** — GBM, Heston, CIR, Merton jump-diffusion, Monte Carlo.
 - **[Fixed Income](./FINANCE.md)** — time value of money, bond pricing, duration, convexity.
+- **[Interest Rates & Swaps](./RATES.md)** — discount curves, par swap rates, NPV, DV01, curve bootstrapping, FRAs.
+- **[Foreign Exchange](./FX.md)** — covered interest parity, cross rates, carry, Garman-Kohlhagen options.
 - **[Yield Curves](./CURVES.md)** — bootstrapping and Nelson-Siegel fitting.
 - **[Credit](./CREDIT.md)** — Merton structural model, CDS, Z-spread, expected loss.
 

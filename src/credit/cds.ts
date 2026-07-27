@@ -136,7 +136,6 @@ export function bootstrapHazardCurve(
       if (Math.abs(fMid) < 1e-10) break;
       if (fLo * fMid < 0) {
         hi = mid;
-        fHi = fMid;
       } else {
         lo = mid;
         fLo = fMid;

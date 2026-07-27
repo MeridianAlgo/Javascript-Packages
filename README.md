@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178c6.svg?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node](https://img.shields.io/node/v/meridianalgo.svg?style=flat-square&color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
 [![CI](https://img.shields.io/github/actions/workflow/status/MeridianAlgo/Javascript-Packages/ci.yml?style=flat-square&label=CI)](https://github.com/MeridianAlgo/Javascript-Packages/actions)
-[![Tests](https://img.shields.io/badge/tests-258%20passing-brightgreen.svg?style=flat-square)](https://github.com/MeridianAlgo/Javascript-Packages)
+[![Tests](https://img.shields.io/badge/tests-330%20passing-brightgreen.svg?style=flat-square)](https://github.com/MeridianAlgo/Javascript-Packages)
 [![Coverage](https://img.shields.io/badge/coverage-80%25%2B-brightgreen.svg?style=flat-square)](https://github.com/MeridianAlgo/Javascript-Packages)
 [![Bundle](https://img.shields.io/bundlephobia/minzip/meridianalgo?style=flat-square&label=minzip)](https://bundlephobia.com/package/meridianalgo)
 
@@ -22,7 +22,7 @@
 
 ---
 
-> **Active Development Notice:** This repository is currently being updated toward **v4.0.0**. The 3.x line is stable and production-ready — pin to a specific 3.x version (e.g. `meridianalgo@^3.12`) if you need API stability while v4 is in flight. v4 will introduce expanded ML, streaming-first indicators, and broader runtime support (Deno, Bun, browser).
+> **Active Development Notice:** This repository is currently being updated toward **v4.0.0**. The 3.x line is stable and production-ready — pin to a specific 3.x version (e.g. `meridianalgo@^3.15`) if you need API stability while v4 is in flight. v4 will introduce expanded ML, streaming-first indicators, and broader runtime support (Deno, Bun, browser).
 
 ---
 
@@ -40,7 +40,10 @@ Traditional JavaScript trading libraries cover indicators. MeridianAlgo covers t
 | **Portfolio Optimization** | Mean-Variance (Markowitz), Black-Litterman, **Hierarchical Risk Parity (HRP)**, Risk-Parity, **Kelly criterion** (discrete/continuous/multi-asset/fractional), constrained solvers |
 | **Performance Attribution** | **Brinson-Hood-Beebower** (allocation/selection/interaction), **CAPM**, **Fama-French 3/5-factor** OLS regression, custom multi-factor models |
 | **Stochastic Models** | GBM, Heston (stochastic vol), CIR, Merton jump-diffusion, Ornstein-Uhlenbeck, Monte Carlo |
-| **Options Pricing** | Black-Scholes, implied vol (Brent solver), full Greeks (Δ/Γ/Θ/Vega/Ρ), **higher-order Greeks** (vanna/charm/vomma/veta/speed/zomma/color/ultima/dual Δ·Γ), option chains |
+| **Options Pricing** | Black-Scholes, implied vol (Brent solver), full Greeks (Δ/Γ/Θ/Vega/Ρ), **higher-order Greeks** (vanna/charm/vomma/veta/speed/zomma/color/ultima/dual Δ·Γ), **Cox-Ross-Rubinstein binomial trees** for American exercise, option chains |
+| **Exotic Options** | **Single barriers** (Reiner-Rubinstein, all eight in/out types with rebates), cash-or-nothing and asset-or-nothing digitals, **geometric Asians** (Kemna-Vorst), **arithmetic Asians** (Turnbull-Wakeman) |
+| **Interest Rates** | **Discount curves** (log-linear, zero/forward rates, parallel shifts), **par swap rates**, swap NPV/annuity/DV01, **curve bootstrapping** from par quotes, FRAs, compounded overnight rates |
+| **Foreign Exchange** | Covered interest parity forwards and points, implied foreign rates (cross-currency basis), cross rates, carry-trade returns, **Garman-Kohlhagen** currency options |
 | **Fixed Income** | TVM (NPV/IRR/PMT/PV/FV), bond pricing, duration, convexity, yield curves (bootstrap, Nelson-Siegel) |
 | **Credit** | CDS pricing, hazard-rate bootstrap, Z-spread, default probability |
 | **Execution Algorithms** | VWAP, TWAP, POV, **Almgren-Chriss** Implementation Shortfall closed-form |
@@ -213,17 +216,25 @@ const rpWeights = rp.optimize(covMatrix);
 ### 5. Built-in Strategies
 
 ```typescript
-import { MeanReversionStrategy, MomentumStrategy, PairsTradingStrategy, StrategyComposer } from 'meridianalgo';
+import { meanReversion, momentum, pairsTrading, trendFollowing, StrategyComposer } from 'meridianalgo';
 
-const mr = new MeanReversionStrategy({ lookback: 20, entryZ: 2, exitZ: 0.5 });
-const mom = new MomentumStrategy({ lookback: 60, topN: 10 });
-const pairs = new PairsTradingStrategy({ lookback: 60, entryZ: 2, exitZ: 0 });
+// Strategies are factory functions returning a { id, init?, next } object.
+const mr = meanReversion({ period: 20, stdDev: 2 });
+const mom = momentum({ lookback: 60, topN: 10, rebalancePeriod: 21 });
+const trend = trendFollowing({ fastPeriod: 10, slowPeriod: 20, maType: 'ema' });
+const pairs = pairsTrading({
+  symbol1: 'KO', symbol2: 'PEP',
+  lookback: 60, entryThreshold: 2, exitThreshold: 0,
+});
 
-// Combine strategies with weighted voting
-const composite = new StrategyComposer([
-  { strategy: mr, weight: 0.4 },
-  { strategy: mom, weight: 0.6 },
-]);
+// Combine strategies with a weighted blend
+const composite = StrategyComposer.blend([mr, mom], [0.4, 0.6]);
+
+// Drive any strategy bar by bar
+mr.init?.(historicalBars);
+for (const bar of liveBars) {
+  const signal = mr.next(bar);   // Signal | null
+}
 ```
 
 ### 6. Parameter Optimization
@@ -490,6 +501,65 @@ tailRatio(returns, 0.05);                  // right-tail vs left-tail magnitude
 
 See [`docs/OPTIONS.md`](./docs/OPTIONS.md) and [`docs/VOL-RISK.md`](./docs/VOL-RISK.md) for the full reference.
 
+### 20. American & Exotic Options
+
+```typescript
+import {
+  binomialPrice, binomialGreeks, earlyExercisePremium,
+  barrierOption, cashOrNothing, geometricAsian, arithmeticAsian,
+} from 'meridianalgo';
+
+const opt = { S: 100, K: 100, T: 1, r: 0.05, sigma: 0.3, q: 0.02 };
+
+// Cox-Ross-Rubinstein tree — American exercise and tree Greeks
+binomialPrice(opt, 'put', { steps: 1000, exercise: 'american' });  // 10.4696
+earlyExercisePremium(opt, 'put', { steps: 1000 });                 // 0.3492 over European
+binomialGreeks(opt, 'call', { steps: 1000 });                      // delta/gamma/theta/vega/rho
+
+// Single barriers — knock-in + knock-out reprices the vanilla exactly
+barrierOption({ ...opt, H: 85 }, 'put', 'down', 'in');
+barrierOption({ ...opt, H: 85, rebate: 3 }, 'put', 'down', 'out');
+
+// Digitals and average-price Asians
+cashOrNothing(opt, 'call', 10);   // pays 10 if it expires in the money
+geometricAsian(opt, 'call');      // Kemna-Vorst closed form
+arithmeticAsian(opt, 'call');     // Turnbull-Wakeman moment matching
+```
+
+### 21. Interest-Rate Swaps, FRAs & FX
+
+```typescript
+import {
+  bootstrapSwapCurve, parSwapRate, swapNpv, swapDv01, fraValue,
+  fxForward, impliedForeignRate, fxOptionPrice,
+} from 'meridianalgo';
+
+// Bootstrap a discount curve from par swap quotes
+const curve = bootstrapSwapCurve([
+  { maturity: 1, rate: 0.0425 },
+  { maturity: 5, rate: 0.0392 },
+  { maturity: 10, rate: 0.0402 },
+]);
+
+curve.zeroRate(5);            // continuously compounded zero rate
+curve.forwardRate(1, 2);      // 1y1y forward
+parSwapRate(curve, 5);        // fair 5y fixed rate
+
+const terms = { notional: 25_000_000, fixedRate: 0.035, maturity: 5 };
+swapNpv(curve, terms, 'payer');   // mark-to-market
+swapDv01(curve, terms);           // sensitivity per basis point
+
+fraValue(curve, { notional: 10_000_000, start: 0.5, end: 1, contractRate: 0.03 });
+
+// FX: covered interest parity and Garman-Kohlhagen
+const eurusd = { spot: 1.085, domesticRate: 0.0425, foreignRate: 0.0235, T: 1 };
+fxForward(eurusd);                                   // 1.1058
+impliedForeignRate(1.10, 1.085, 0.0425, 1);          // basis vs the quoted forward
+fxOptionPrice({ ...eurusd, strike: 1.10, sigma: 0.085 }, 'call');
+```
+
+See [`docs/RATES.md`](./docs/RATES.md) and [`docs/FX.md`](./docs/FX.md).
+
 ---
 
 ## API Reference
@@ -507,11 +577,11 @@ import {
   YahooAdapter, BinanceAdapter, AlpacaAdapter, PolygonAdapter, DataManager,
 
   // Backtest
-  TimeBasedEngine, CommissionModel, SlippageModel,
+  TimeBasedEngine, FixedCommission, PercentageCommission, FixedSlippage, VolumeSlippage,
 
   // Strategies
-  MeanReversionStrategy, MomentumStrategy, TrendFollowingStrategy,
-  PairsTradingStrategy, StrategyComposer, PositionSizer,
+  meanReversion, momentum, trendFollowing, pairsTrading,
+  StrategyComposer, PositionSizer,
 
   // Risk
   RiskMetrics, RiskPerformanceMetrics, StressTesting, PerformanceAttribution,
@@ -519,6 +589,11 @@ import {
 
   // Options
   blackScholesPrice, blackScholesGreeks, higherOrderGreeks, impliedVolatility,
+  binomialPrice, binomialGreeks, barrierOption, geometricAsian, arithmeticAsian,
+
+  // Rates & FX
+  DiscountCurve, bootstrapSwapCurve, parSwapRate, swapNpv, swapDv01, fraValue,
+  fxForward, crossRate, fxOptionPrice,
 
   // Portfolio
   MeanVarianceOptimizer, BlackLittermanModel, RiskParityOptimizer,
@@ -547,6 +622,7 @@ Full index at [`docs/INDEX.md`](./docs/INDEX.md).
 - [Risk Management](./docs/RISK-MANAGEMENT.md) · [Volatility & Tail Risk](./docs/VOL-RISK.md) · [GARCH](./docs/GARCH.md)
 - [Portfolio Optimization](./docs/PORTFOLIO.md) · [Attribution](./docs/PORTFOLIO-ATTRIBUTION.md)
 - [Options & Greeks](./docs/OPTIONS.md) · [Stochastic Models](./docs/STOCHASTIC.md) · [Credit](./docs/CREDIT.md) · [Yield Curves](./docs/CURVES.md) · [Fixed Income](./docs/FINANCE.md)
+- [Interest Rates & Swaps](./docs/RATES.md) · [Foreign Exchange](./docs/FX.md)
 - [Execution Algorithms](./docs/EXECUTION.md) · [Microstructure](./docs/MICROSTRUCTURE.md) · [Machine Learning](./docs/ML.md) · [Time-Series Models](./docs/MODELS.md)
 - [Data Adapters](./docs/DATA.md) · [Core](./docs/CORE.md) · [Utilities](./docs/UTILS.md) · [Types](./docs/TYPES.md) · [CLI](./docs/CLI.md)
 
@@ -566,7 +642,9 @@ src/
 ├── strategies/     Mean-reversion, momentum, trend, pairs, composer, position sizer
 ├── risk/           Metrics, VaR/CVaR, tail-risk, stress testing, attribution, CPPI/TIPP
 ├── portfolio/      Mean-variance, Black-Litterman, risk-parity, HRP, Kelly
-├── options/        Black-Scholes, implied vol, higher-order Greeks, option chains
+├── options/        Black-Scholes, implied vol, higher-order Greeks, binomial trees, exotics, chains
+├── rates/          Discount curves, swaps, FRAs, curve bootstrapping
+├── fx/             Covered interest parity, cross rates, carry, Garman-Kohlhagen
 ├── stochastic/     GBM, Heston, CIR, Merton jump-diffusion, Monte Carlo
 ├── garch/          GARCH(1,1), EGARCH, GJR-GARCH
 ├── finance/        TVM, bond pricing, duration, convexity
@@ -585,17 +663,17 @@ src/
 
 ## Performance
 
-- **Zero-copy indicator computations** where possible (typed arrays).
-- **NaN-padded outputs** for lossless alignment with input series.
-- **Streaming-friendly** `TimeBasedEngine` — process millions of bars without loading all in memory.
-- **Benchmark:** `Indicators.sma(series, 20)` on 1M bars ≈ 15ms on M1 MBP.
+- **Linear-time rolling windows.** Moving averages, rolling extrema (monotonic deque), rolling sums and rolling variance are `O(n)` in the series length and independent of the lookback period.
+- **NaN-padded outputs** for lossless alignment with input series — no index arithmetic at the call site.
+- **Streaming-friendly.** `TimeBasedEngine` processes bars incrementally, and the `Streaming*` indicators update in `O(1)` per tick.
+- **Measured** (Node 24, 200,000 bars, single thread): Parkinson volatility at period 100 runs in ~18 ms versus ~146 ms for a recomputed-window implementation, and stays at ~16 ms when the period rises to 500 (~44x). Donchian, Ichimoku, Aroon, Choppiness, Fisher Transform, Vortex, the Ultimate Oscillator, Hull MA and the Garman-Klass / Rogers-Satchell / Yang-Zhang estimators share the same guarantee.
 
 ---
 
 ## Testing
 
 ```bash
-npm test              # Run all tests (258 passing)
+npm test              # Run all tests (330 passing)
 npm run test:coverage # Coverage report
 npm run test:watch    # TDD mode
 ```
@@ -609,7 +687,7 @@ Coverage targets maintained across `core/`, `indicators/`, `backtest/`, `risk/`,
 Contributions welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md).
 
 1. Fork and clone
-2. `pnpm install`
+2. `npm install`
 3. Create a feature branch
 4. `npm test && npm run lint`
 5. Open a PR with a clear description

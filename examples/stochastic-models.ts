@@ -1,8 +1,7 @@
-import { 
-  GBM, 
-  Heston, 
-  MonteCarloEngine, 
-  MathUtils 
+import {
+  GBM,
+  Heston,
+  MonteCarloEngine
 } from '../src';
 
 async function main() {

@@ -11,7 +11,7 @@ import {
 } from '../src';
 
 async function main() {
-  console.log('📈 MeridianAlgo Volatility Modeling Demo\n');
+  console.log('MeridianAlgo Volatility Modeling Demo\n');
 
   // 1. Generate synthetic returns with time-varying volatility
   // We'll use a GBM with high vol for the first half and low vol for the second half
@@ -68,7 +68,7 @@ async function main() {
     console.error('GARCH fitting failed:', err);
   }
 
-  console.log('\n✅ Volatility modeling demo complete!');
+  console.log('\nVolatility modeling demo complete!');
 }
 
 main().catch(console.error);

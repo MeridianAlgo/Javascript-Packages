@@ -96,7 +96,15 @@ export function rollingWma(xs: readonly number[], n: number): number[] {
   return out;
 }
 
-/** Rolling mean and sample (n-1) variance in a single O(n) pass. */
+/**
+ * Rolling mean and sample (n-1) variance in a single O(n) pass.
+ *
+ * Running sums lose precision when large values leave the window and small
+ * ones remain (for example a run of zero returns after a volatile stretch).
+ * Whenever the running variance drops to within rounding distance of the
+ * largest square seen, the window is recomputed exactly with two passes and
+ * the sums are resynchronised, so flat windows report exactly zero.
+ */
 export function rollingMeanVar(
   xs: readonly number[],
   n: number,
@@ -106,11 +114,13 @@ export function rollingMeanVar(
   if (n <= 1) return { mean, variance };
   let sum = 0;
   let sumSq = 0;
+  let maxSq = 0;
   let nonFinite = 0;
   for (let i = 0; i < xs.length; i++) {
     if (Number.isFinite(xs[i])) {
       sum += xs[i];
       sumSq += xs[i] * xs[i];
+      if (xs[i] * xs[i] > maxSq) maxSq = xs[i] * xs[i];
     } else nonFinite++;
     if (i >= n) {
       const old = xs[i - n];
@@ -120,9 +130,24 @@ export function rollingMeanVar(
       } else nonFinite--;
     }
     if (i >= n - 1 && nonFinite === 0) {
-      const m = sum / n;
+      let m = sum / n;
+      let v = (sumSq - sum * m) / (n - 1);
+      if (v <= 1e-9 * maxSq) {
+        let s = 0;
+        let sq = 0;
+        for (let j = i - n + 1; j <= i; j++) {
+          s += xs[j];
+          sq += xs[j] * xs[j];
+        }
+        m = s / n;
+        let ss = 0;
+        for (let j = i - n + 1; j <= i; j++) ss += (xs[j] - m) * (xs[j] - m);
+        v = ss / (n - 1);
+        sum = s;
+        sumSq = sq;
+      }
       mean[i] = m;
-      variance[i] = Math.max(0, (sumSq - sum * m) / (n - 1));
+      variance[i] = v;
     }
   }
   return { mean, variance };

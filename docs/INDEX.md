@@ -1,6 +1,6 @@
 # MeridianAlgo Documentation
 
-Welcome to the official documentation for **MeridianAlgo**, a professional-grade quantitative finance framework for JavaScript and TypeScript.
+Documentation for **MeridianAlgo**, a quantitative finance library for JavaScript and TypeScript.
 
 ## Getting Started
 
@@ -27,6 +27,7 @@ If you are new to MeridianAlgo, start here:
 - **[GARCH](./GARCH.md)** — GARCH(1,1), EGARCH, GJR-GARCH volatility models.
 - **[Portfolio Optimization](./PORTFOLIO.md)** — mean-variance, Black-Litterman, risk-parity, HRP, Kelly.
 - **[Performance Attribution](./PORTFOLIO-ATTRIBUTION.md)** — Brinson, CAPM, Fama-French, CPPI/TIPP.
+- **[Performance Reports](./REPORTS.md)** — tear sheets, monthly returns, drawdown tables, rolling Sharpe/beta/volatility.
 
 ## Derivatives & Fixed Income
 
@@ -44,12 +45,12 @@ If you are new to MeridianAlgo, start here:
 - **[Microstructure](./MICROSTRUCTURE.md)** — order book, spread estimators, market impact.
 - **[Machine Learning](./ML.md)** — LSTM/GRU, walk-forward CV, HMM regime detection, feature engineering.
 - **[Time-Series Models](./MODELS.md)** — ARIMA, linear regression, state-space models.
-- **[Data Adapters](./DATA.md)** — Yahoo, Binance, Alpaca, Polygon, and custom adapters.
+- **[Data Adapters](./DATA.md)** — Yahoo, Binance, Alpaca, Polygon, CSV files, and custom adapters.
 
 ## Reference
 
 - **[Core](./CORE.md)** — types, config, logger, plugin registry, errors.
-- **[Utilities](./UTILS.md)** — math, statistics, and time helpers.
+- **[Utilities](./UTILS.md)** — math, statistics, NYSE trading calendar and time helpers.
 - **[Types](./TYPES.md)** — shared TypeScript type definitions.
 - **[CLI](./CLI.md)** — the `meridianalgo` command-line interface.
 
@@ -57,7 +58,7 @@ If you are new to MeridianAlgo, start here:
 
 - **[Contributing](../CONTRIBUTING.md)** — how to help improve the framework.
 - **[Changelog](../CHANGELOG.md)** — recent updates and version history.
-- **[Security Policy](./SECURITY.md)** — how to report vulnerabilities.
+- **[Security Policy](../SECURITY.md)** — how to report vulnerabilities.
 - **[Future Roadmap](./WHATS-NEXT.md)** — what we are building next.
 - **[Disclaimer](./DISCLAIMER.md)** — important usage and risk notices.
 

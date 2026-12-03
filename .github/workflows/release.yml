@@ -1,69 +1,123 @@
 name: Release
 
+# Releasing is a version bump. When a push to main changes the version in
+# package.json to one that is not on npm yet, this workflow tests, publishes
+# to npm, tags the commit vX.Y.Z and creates a GitHub release with the
+# matching CHANGELOG section. Re-running it is safe: every step checks whether
+# its work is already done.
+#
+# npm authentication, in order of preference:
+#   1. Trusted publishing (OIDC). Configure once on npmjs.com under
+#      meridianalgo > Settings > Trusted publishing: GitHub Actions,
+#      repository MeridianAlgo/Javascript-Packages, workflow release.yml.
+#      No secret is needed and every release gets a provenance attestation.
+#   2. An NPM_TOKEN repository secret (a granular automation token).
+
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
 
 permissions:
   contents: write
+  id-token: write
   packages: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Use Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
         with:
-          node-version: '20.x'
-          registry-url: 'https://registry.npmjs.org'
-          cache: 'npm'
+          fetch-depth: 0
 
-      - name: Install dependencies
-        run: npm ci || npm install
-
-      - name: Build
-        run: npm run build
-
-      - name: Run tests
-        run: npm test -- --passWithNoTests
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
+      - uses: actions/setup-node@v5
         with:
-          generate_release_notes: true
-          body: |
-            See [CHANGELOG.md](https://github.com/MeridianAlgo/Javascript-Packages/blob/main/CHANGELOG.md) for details.
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # npm 11.5+ (bundled with Node 24) is required for trusted publishing.
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: npm
+
+      - name: Work out what needs doing
+        id: state
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          NAME=$(node -p "require('./package.json').name")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          if npm view "$NAME@$VERSION" version > /dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+          if git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then
+            echo "tagged=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tagged=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "### $NAME $VERSION" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install, build and test
+        if: steps.state.outputs.published == 'false'
+        run: |
+          npm ci
+          npm run build
+          npm test
 
       - name: Publish to npm
-        # Idempotent: don't fail the release if this version is already published
-        # (e.g. when re-running a partially-successful release).
-        run: npm publish --access public || npm view "meridianalgo@${GITHUB_REF_NAME#v}" version
+        if: steps.state.outputs.published == 'false'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      - name: Setup Node for GitHub Packages
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20.x'
-          registry-url: 'https://npm.pkg.github.com'
-
-      - name: Configure package for GitHub Packages
         run: |
-          node -e "const pkg = require('./package.json'); pkg.name = '@meridianalgo/meridianalgo'; pkg.publishConfig = { registry: 'https://npm.pkg.github.com' }; require('fs').writeFileSync('package.json', JSON.stringify(pkg, null, 2));"
+          if npm publish --provenance --access public; then
+            echo "Published ${{ steps.state.outputs.version }} to npm." >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "npm publish failed."
+              echo ""
+              echo "Either add this workflow as a trusted publisher on npmjs.com"
+              echo "(package settings > Trusted publishing > GitHub Actions,"
+              echo "repository MeridianAlgo/Javascript-Packages, workflow release.yml),"
+              echo "or store a valid granular automation token as the NPM_TOKEN secret."
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
-      - name: Publish to GitHub Packages
-        # Use the built-in GITHUB_TOKEN (the job already grants packages: write)
-        # so the mirror doesn't depend on a hand-maintained PAT. Non-blocking:
-        # a GitHub Packages hiccup must never fail a release whose npm publish
-        # already succeeded.
-        continue-on-error: true
-        run: npm publish --access public
+      - name: Extract release notes from CHANGELOG.md
+        if: steps.state.outputs.tagged == 'false'
+        run: |
+          awk -v v="${{ steps.state.outputs.version }}" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "See CHANGELOG.md for details." > "$RUNNER_TEMP/notes.md"
+          fi
+
+      - name: Create tag and GitHub release
+        if: steps.state.outputs.tagged == 'false'
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.state.outputs.tag }}" \
+            --target "$GITHUB_SHA" \
+            --title "${{ steps.state.outputs.tag }}" \
+            --notes-file "$RUNNER_TEMP/notes.md"
+
+      - name: Mirror to GitHub Packages
+        if: steps.state.outputs.published == 'false'
+        # Best effort: the npm release above is the one that matters.
+        continue-on-error: true
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          node -e "const fs=require('fs');const p=require('./package.json');p.name='@meridianalgo/meridianalgo';p.publishConfig={registry:'https://npm.pkg.github.com'};fs.writeFileSync('package.json',JSON.stringify(p,null,2));"
+          echo "@meridianalgo:registry=https://npm.pkg.github.com" > .npmrc
+          echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" >> .npmrc
+          npm publish --ignore-scripts

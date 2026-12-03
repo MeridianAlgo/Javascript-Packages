@@ -1,6 +1,6 @@
 # Yield Curves Package
 
-The `@meridianalgo/curves` package provides tools for fitting and analyzing yield curves using parametric models like Nelson-Siegel.
+The curves module (`src/curves`) provides tools for fitting and analyzing yield curves using parametric models like Nelson-Siegel.
 
 ## Nelson-Siegel Model
 
@@ -18,7 +18,7 @@ Where:
 ### Fitting a Curve
 
 ```typescript
-import { YieldCurve, YieldObservation } from '@meridianalgo/curves';
+import { YieldCurve, YieldObservation } from 'meridianalgo';
 
 const observations: YieldObservation[] = [
   { maturity: 0.25, yield: 0.0525 },

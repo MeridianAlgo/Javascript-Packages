@@ -89,5 +89,8 @@ export * from './microstructure';
 // Machine learning (LSTM/GRU forward pass, walk-forward, features, HMM regimes)
 export * from './ml';
 
-// CLI (not exported as class usually, but internal)
-// export * from './cli';
+// Time-series models (ARIMA, linear regression)
+export * from './models';
+
+// Performance reporting (tear sheets, monthly returns, rolling metrics)
+export * from './report';

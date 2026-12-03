@@ -8,4 +8,5 @@ export { PolygonAdapter } from './polygon';
 export { BinanceAdapter } from './binance';
 export { AlpacaAdapter } from './alpaca';
 export { DataManager } from './manager';
+export * from './csv';
 

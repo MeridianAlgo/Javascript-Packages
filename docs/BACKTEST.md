@@ -1,6 +1,6 @@
 # Backtesting Package
 
-The `@meridianalgo/backtest` package provides a high-performance event-driven backtesting engine for validating trading strategies.
+The backtest module (`src/backtest`) provides a high-performance event-driven backtesting engine for validating trading strategies.
 
 ## Backtest Engine
 
@@ -11,7 +11,7 @@ import {
   TimeBasedEngine, 
   FixedCommission, 
   FixedSlippage 
-} from '@meridianalgo/backtest';
+} from 'meridianalgo';
 
 const engine = new TimeBasedEngine({
   strategy: myStrategy,

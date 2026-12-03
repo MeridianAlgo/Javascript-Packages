@@ -1,6 +1,6 @@
 # Volatility Models (GARCH) Package
 
-The `@meridianalgo/garch` package provides advanced volatility modeling tools, including GARCH, EGARCH, and GJR-GARCH models.
+The garch module (`src/garch`) provides advanced volatility modeling tools, including GARCH, EGARCH, and GJR-GARCH models.
 
 ## Models
 
@@ -9,7 +9,7 @@ Standard Generalized Autoregressive Conditional Heteroskedasticity model.
 $\sigma_t^2 = \omega + \alpha \epsilon_{t-1}^2 + \beta \sigma_{t-1}^2$
 
 ```typescript
-import { fitGARCH11, garch11Forecast } from '@meridianalgo/garch';
+import { fitGARCH11, garch11Forecast } from 'meridianalgo';
 
 const result = fitGARCH11(returns);
 const { params, variances } = result;

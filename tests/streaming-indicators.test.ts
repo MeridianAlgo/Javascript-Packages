@@ -81,3 +81,35 @@ describe('StreamingBollinger', () => {
     expect(r.middle).toBeGreaterThanOrEqual(r.lower);
   });
 });
+
+describe('streaming replace semantics', () => {
+  test('SMA replace and continue', () => {
+    const sma = new StreamingSMA(3);
+    expect(sma.nextValue(100)).toBeNaN();
+    expect(sma.nextValue(110)).toBeNaN();
+    expect(sma.nextValue(120)).toBe(110);
+    expect(sma.replace(150)).toBe(120);
+    expect(sma.nextValue(160)).toBe(140);
+  });
+
+  test('EMA seeds with the first value and replace re-applies the step', () => {
+    const ema = new StreamingEMA(3); // k = 0.5
+    expect(ema.nextValue(100)).toBe(100);
+    expect(ema.nextValue(110)).toBe(105);
+    expect(ema.replace(120)).toBe(110);
+  });
+
+  test('RSI is NaN during warmup, then bounded', () => {
+    const rsi = new StreamingRSI(3);
+    [100, 110, 105, 115, 120, 110, 105].forEach((p, i) => {
+      const v = rsi.nextValue(p);
+      if (i < 3) {
+        expect(v).toBeNaN();
+      } else {
+        expect(Number.isFinite(v)).toBe(true);
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(v).toBeLessThanOrEqual(100);
+      }
+    });
+  });
+});

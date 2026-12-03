@@ -1,0 +1,22 @@
+name: Feature request
+description: Propose a new model, indicator, metric or API change.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you need to do?
+      description: Describe the task, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API
+      description: Function names, inputs and outputs you would expect.
+      render: typescript
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Papers, formulas or implementations in other libraries to test against.

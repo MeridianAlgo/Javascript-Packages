@@ -1,13 +1,13 @@
 # Core Package
 
-The `@meridianalgo/core` package provides the foundation for the MeridianAlgo framework, including the plugin system, configuration management, and logging.
+The core module (`src/core`) provides the foundation for the MeridianAlgo framework, including the plugin system, configuration management, and logging.
 
 ## Framework Instance
 
 The `Meridian` class is the central orchestrator of the framework. You can create an instance using the `createMeridian` factory function.
 
 ```typescript
-import { createMeridian } from '@meridianalgo/core';
+import { createMeridian } from 'meridianalgo';
 
 const meridian = createMeridian({
   logLevel: 'info'
@@ -21,7 +21,7 @@ MeridianAlgo uses a modular architecture where functionality is added via plugin
 ### Using Plugins
 
 ```typescript
-import { indicatorsPlugin } from '@meridianalgo/indicators';
+import { indicatorsPlugin } from 'meridianalgo';
 
 meridian.use(indicatorsPlugin);
 
@@ -33,7 +33,7 @@ console.log('Available indicators:', meridian.listIndicators());
 You can extend the framework by creating your own plugins.
 
 ```typescript
-import { MeridianPlugin, MeridianContext } from '@meridianalgo/core';
+import { MeridianPlugin, MeridianContext } from 'meridianalgo';
 
 const myPlugin: MeridianPlugin = {
   id: 'my-custom-plugin',

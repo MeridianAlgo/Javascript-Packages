@@ -1,6 +1,6 @@
 # Financial Models Package
 
-The `@meridianalgo/models` package provides standard statistical and econometrics models for financial time series analysis.
+The models module (`src/models`) provides standard statistical and econometrics models for financial time series analysis.
 
 ## Models
 
@@ -8,7 +8,7 @@ The `@meridianalgo/models` package provides standard statistical and econometric
 Standard model for stationary and non-stationary time series forecasting.
 
 ```typescript
-import { ARIMAModel } from '@meridianalgo/models';
+import { ARIMAModel } from 'meridianalgo';
 
 const model = new ARIMAModel({
   p: 1, // AR order
@@ -27,7 +27,7 @@ const predictions = await model.predict(5);
 Ordinary Least Squares (OLS) regression for factor modeling and relationship analysis.
 
 ```typescript
-import { LinearRegression } from '@meridianalgo/models';
+import { LinearRegression } from 'meridianalgo';
 
 const reg = new LinearRegression();
 

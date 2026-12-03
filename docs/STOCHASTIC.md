@@ -1,6 +1,6 @@
 # Stochastic Models Package
 
-The `@meridianalgo/stochastic` package provides tools for simulating stochastic processes and running Monte Carlo simulations.
+The stochastic module (`src/stochastic`) provides tools for simulating stochastic processes and running Monte Carlo simulations.
 
 ## Process Models
 
@@ -9,7 +9,7 @@ Standard model for asset price paths.
 `dS_t = mu * S_t dt + sigma * S_t dW_t`
 
 ```typescript
-import { GBM } from '@meridianalgo/stochastic';
+import { GBM } from 'meridianalgo';
 
 const gbm = new GBM({
   S0: 100,
@@ -28,7 +28,7 @@ Stochastic volatility model.
 `dv_t = kappa * (theta - v_t) dt + xi * sqrt(v_t) dW2_t`
 
 ```typescript
-import { Heston } from '@meridianalgo/stochastic';
+import { Heston } from 'meridianalgo';
 
 const heston = new Heston({
   S0: 100,
@@ -54,7 +54,7 @@ Mean-reverting square-root process (often used for interest rates).
 A unified engine for running simulations with variance reduction techniques.
 
 ```typescript
-import { MonteCarloEngine } from '@meridianalgo/stochastic';
+import { MonteCarloEngine } from 'meridianalgo';
 
 const engine = new MonteCarloEngine(
   () => gbm.simulateTerminal({ paths: 10000, antithetic: true }),

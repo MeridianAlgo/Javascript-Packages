@@ -13,10 +13,10 @@ import {
 } from '../src';
 
 async function main() {
-  console.log('🚀 MeridianAlgo Advanced Features Demo\n');
+  console.log('MeridianAlgo Advanced Features Demo\n');
   
   // Fetch data
-  console.log('📊 Fetching AAPL data...');
+  console.log('Fetching AAPL data...');
   const yahoo = new YahooAdapter();
   const bars = await yahoo.ohlcv('AAPL', {
     start: '2023-01-01',
@@ -24,7 +24,7 @@ async function main() {
     interval: '1d'
   });
   
-  console.log(`✅ Fetched ${bars.length} bars\n`);
+  console.log(`Fetched ${bars.length} bars\n`);
   
   // Calculate returns
   const returns: number[] = [];
@@ -33,7 +33,7 @@ async function main() {
   }
   
   // 1. GARCH Volatility
-  console.log('📈 GARCH(1,1) Volatility Model');
+  console.log('GARCH(1,1) Volatility Model');
   console.log('================================');
   const garch = AdvancedVolatilityIndicators.garch(returns);
   console.log('Parameters:', garch.params);
@@ -42,14 +42,14 @@ async function main() {
   console.log('Annualized Vol:', (garch.volatility[garch.volatility.length - 1] * Math.sqrt(252) * 100).toFixed(2) + '%\n');
   
   // 2. EWMA Volatility
-  console.log('📉 EWMA Volatility');
+  console.log('EWMA Volatility');
   console.log('==================');
   const ewma = AdvancedVolatilityIndicators.ewmaVol(returns, 0.94);
   console.log('Current EWMA Vol:', (ewma[ewma.length - 1] * 100).toFixed(2) + '%');
   console.log('Annualized EWMA Vol:', (ewma[ewma.length - 1] * Math.sqrt(252) * 100).toFixed(2) + '%\n');
   
   // 3. Regime Detection
-  console.log('🔄 Regime Detection (HMM)');
+  console.log('Regime Detection (HMM)');
   console.log('==========================');
   const regimes = RegimeIndicators.hmm(returns, 2);
   const currentRegime = regimes.regimes[regimes.regimes.length - 1];
@@ -65,7 +65,7 @@ async function main() {
   console.log();
   
   // 4. Change Point Detection
-  console.log('📍 Change Point Detection');
+  console.log('Change Point Detection');
   console.log('=========================');
   const changePoints = RegimeIndicators.changePoints(returns, 3);
   console.log('Detected Change Points:', changePoints.length);
@@ -75,7 +75,7 @@ async function main() {
   console.log();
   
   // 5. Trend Classification
-  console.log('📊 Trend Classification');
+  console.log('Trend Classification');
   console.log('=======================');
   const trendClass = RegimeIndicators.trendClassifier(returns, 50);
   const currentTrend = trendClass[trendClass.length - 1];
@@ -89,7 +89,7 @@ async function main() {
   console.log();
   
   // 6. Microstructure Indicators
-  console.log('🔬 Microstructure Analysis');
+  console.log('Microstructure Analysis');
   console.log('==========================');
   const vpin = MicrostructureIndicators.vpin(bars, 50);
   const orderImbalance = MicrostructureIndicators.orderImbalance(bars);
@@ -101,7 +101,7 @@ async function main() {
   console.log();
   
   // 7. Feature Engineering
-  console.log('🛠️  Feature Engineering');
+  console.log('Feature Engineering');
   console.log('======================');
 
   // Rolling statistics
@@ -124,7 +124,7 @@ async function main() {
   console.log();
   
   // 8. Seasonality Analysis
-  console.log('📅 Seasonality Analysis');
+  console.log('Seasonality Analysis');
   console.log('=======================');
   
   // Day of week effect
@@ -153,7 +153,7 @@ async function main() {
   console.log();
   
   // 9. Correlation Analysis
-  console.log('🔗 Correlation Analysis');
+  console.log('Correlation Analysis');
   console.log('=======================');
   
   // Create feature matrix
@@ -176,15 +176,15 @@ async function main() {
   console.log();
   
   // 10. PCA
-  console.log('🎯 Principal Component Analysis');
+  console.log('Principal Component Analysis');
   console.log('================================');
   const pca = FeatureEngineering.pca(featureMatrix);
   console.log('First Principal Component:', pca.component.map(x => x.toFixed(3)));
   console.log('Explained Variance:', pca.variance.toFixed(4));
   console.log();
   
-  console.log('✅ Advanced analysis complete!');
-  console.log('\n💡 These features can be used for:');
+  console.log('Advanced analysis complete!');
+  console.log('\nThese features can be used for:');
   console.log('  - Building sophisticated trading strategies');
   console.log('  - Risk management and portfolio optimization');
   console.log('  - Machine learning model features');

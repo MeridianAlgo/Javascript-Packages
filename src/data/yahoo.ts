@@ -2,9 +2,27 @@
  * Yahoo Finance data adapter
  */
 
-import yahooFinance from 'yahoo-finance2';
+import type YahooFinance from 'yahoo-finance2';
 import { Bar } from '../core';
 import { DataAdapter } from './types';
+
+type YahooClient = typeof YahooFinance;
+let client: YahooClient | undefined;
+
+/**
+ * Load yahoo-finance2 on first use. Requiring it prints a console notice, and
+ * the package root re-exports this adapter, so a top-level import would print
+ * that notice for every user of the library, including those who never fetch
+ * from Yahoo.
+ */
+function yahooClient(): YahooClient {
+  if (!client) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('yahoo-finance2');
+    client = (mod && mod.__esModule ? mod.default : mod.default ?? mod) as YahooClient;
+  }
+  return client;
+}
 
 export class YahooAdapter implements DataAdapter {
   id = 'yahoo';
@@ -32,7 +50,7 @@ export class YahooAdapter implements DataAdapter {
         '1w': '1wk'
       };
       
-      const result = await yahooFinance.chart(symbol, {
+      const result = await yahooClient().chart(symbol, {
         period1: start,
         period2: end,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -43,16 +61,21 @@ export class YahooAdapter implements DataAdapter {
         return [];
       }
       
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const bars: Bar[] = result.quotes.map((quote: any) => ({
-        t: quote.date,
-        o: quote.open || 0,
-        h: quote.high || 0,
-        l: quote.low || 0,
-        c: quote.close || 0,
-        v: quote.volume || 0,
-        symbol
-      }));
+      // Yahoo returns rows with null prices for halted or partial sessions;
+      // drop them rather than turning them into zero-priced bars.
+      const bars: Bar[] = result.quotes
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .filter((quote: any) => quote.close !== null && quote.close !== undefined)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .map((quote: any) => ({
+          t: quote.date,
+          o: quote.open ?? quote.close,
+          h: quote.high ?? quote.close,
+          l: quote.low ?? quote.close,
+          c: quote.close,
+          v: quote.volume ?? 0,
+          symbol
+        }));
       
       return bars;
     } catch (error) {

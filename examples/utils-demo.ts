@@ -7,10 +7,10 @@ import { YahooAdapter } from '../src';
 import { MathUtils, StatUtils, TimeUtils } from '../src';
 
 async function main() {
-  console.log('🔧 MeridianAlgo Utils Package Demo\n');
+  console.log('MeridianAlgo Utils Package Demo\n');
   
   // Fetch data
-  console.log('📊 Fetching AAPL data...');
+  console.log('Fetching AAPL data...');
   const yahoo = new YahooAdapter();
   const bars = await yahoo.ohlcv('AAPL', {
     start: '2023-01-01',
@@ -18,7 +18,7 @@ async function main() {
     interval: '1d'
   });
   
-  console.log(`✅ Fetched ${bars.length} bars\n`);
+  console.log(`Fetched ${bars.length} bars\n`);
   
   // Calculate returns
   const returns: number[] = [];
@@ -29,7 +29,7 @@ async function main() {
   const prices = bars.map(b => b.c);
   
   // 1. Math Utilities
-  console.log('📐 Math Utilities');
+  console.log('Math Utilities');
   console.log('=================');
   console.log('Mean Return:', (MathUtils.mean(returns) * 100).toFixed(4) + '%');
   console.log('Std Dev:', (MathUtils.std(returns) * 100).toFixed(4) + '%');
@@ -53,7 +53,7 @@ async function main() {
   console.log();
   
   // 2. Statistical Tests
-  console.log('📊 Statistical Tests');
+  console.log('Statistical Tests');
   console.log('====================');
   
   // Normality test
@@ -152,7 +152,7 @@ async function main() {
   console.log();
   
   // 4. Practical Applications
-  console.log('💡 Practical Applications');
+  console.log('Practical Applications');
   console.log('=========================');
   
   // Annualized metrics
@@ -206,8 +206,8 @@ async function main() {
   console.log('  Avg Negative Return:', (MathUtils.mean(returns.filter(r => r < 0)) * 100).toFixed(4) + '%');
   console.log();
   
-  console.log('✅ Utils demo complete!');
-  console.log('\n💡 These utilities are essential for:');
+  console.log('Utils demo complete!');
+  console.log('\nThese utilities are essential for:');
   console.log('  - Statistical analysis');
   console.log('  - Risk management');
   console.log('  - Performance measurement');

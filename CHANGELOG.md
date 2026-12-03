@@ -5,6 +5,127 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.16.0] - 2026-12-02
+
+This release also carries everything from 3.13.0, 3.14.0 and 3.15.0. Their
+release runs failed, so npm still serves 3.12.0. See "Release pipeline"
+below.
+
+### Added
+
+**Performance reports (`src/report/`)**
+- `performanceReport` summarises an equity curve or return series: total
+  return, CAGR, volatility, Sharpe, Sortino, Calmar, max/longest/current
+  drawdown, best/worst period, win rate, profit factor, average win/loss,
+  skewness, excess kurtosis, historical VaR/CVaR, the deepest drawdowns with
+  dates, a monthly returns table, and (with a benchmark) beta, alpha,
+  correlation, tracking error, information ratio, capture ratios and batting
+  average. Sampling frequency is inferred from the dates.
+- `formatPerformanceReport` renders the report as plain text.
+- Rolling metrics: `rollingVolatility`, `rollingSharpe`, `rollingBeta`,
+  `rollingCorrelation` (all O(n)) and `rollingMaxDrawdown`.
+- Helpers: `returnsFromEquity`, `equityFromReturns`, `totalReturn`,
+  `annualizedReturn`, `annualizedVolatility`, `annualizedDownsideDeviation`,
+  `monthlyReturns`, `inferPeriodsPerYear`.
+
+**CSV input and output (`src/data/csv.ts`)**
+- `parseBarsCsv` / `readBarsCsv` read Yahoo Finance downloads, broker exports
+  and pandas output without configuration: header aliases, delimiter
+  detection, ISO or epoch timestamps, quoted fields, thousands separators,
+  BOMs, comment lines, optional adjusted-close scaling, sorting and
+  de-duplication.
+- `barsToCsv` / `writeBarsCsv` write bars back out.
+
+**CLI**
+- `meridianalgo report <file> [--benchmark file] [--rf rate] [--json]` prints
+  a performance report for any price or equity CSV.
+
+**Trading calendar (`TimeUtils`)**
+- `holidays(year)`, `holidayName`, `easterSunday`, `isEarlyClose`,
+  `closeMinutes`, `nextMarketClose`.
+
+**Other**
+- `ARIMAModel` and `LinearRegressionModel` are now exported from the package
+  root.
+- `StatUtils.bootstrap` and `StressTesting.monteCarlo` accept an optional
+  seeded uniform generator (for example `mulberry32(42)`) for reproducible
+  results.
+- `examples/performance-report.ts` (`npm run example:report`), which runs
+  offline.
+
+### Fixed
+- **NYSE holidays.** `isHoliday` missed Good Friday, Juneteenth and every
+  weekend-observed holiday (for example July 3, 2026), so `isTradingDay`,
+  `tradingDays`, `addTradingDays` and `isMarketOpen` counted closed days as
+  open. `isMarketOpen` now also honours 1:00 PM early closes.
+- **`nextMarketOpen`** returned a time in the past when called during a
+  session, and skipped Monday when called on a weekend evening.
+- **`MathUtils.skewness` and `MathUtils.kurtosis`** applied the small-sample
+  correction on top of an already corrected standard deviation. They now
+  match Excel `SKEW`/`KURT` and pandas exactly. This slightly changes
+  `adjustedSharpeRatio`, which uses them.
+- **`MathUtils.std`, `variance` and `covariance`** returned `NaN` for a single
+  observation; they now return 0.
+- **Normal CDF precision.** `StatUtils.normalCDF` and the options module's
+  `normalCdf` used polynomial approximations accurate to about 1e-7 (and
+  `normalCDF(0)` returned 0.49999985). Both now use Hart's double-precision
+  algorithm (about 1e-15), which also tightens Black-Scholes prices, Greeks
+  and implied volatilities.
+- **Rolling variance drift.** After a volatile stretch, the running sums in
+  the shared rolling-window helper could leave a tiny positive variance for a
+  flat window, producing enormous Sharpe ratios. Such windows are now
+  recomputed exactly. Affects `historicalVolatility` and the other indicators
+  built on the helper.
+- **`StressTesting`** valued positions at cost (`qty * avgPrice`) instead of
+  their current `marketValue`; Monte Carlo `cvar95` was `NaN` for fewer than
+  20 simulations; the Cholesky factor was recomputed on every simulation.
+- `PerformanceAttribution.factorExposure` returned `NaN`/`Infinity` for a flat
+  factor; `contributionToRisk` returned `NaN` for an empty portfolio;
+  `brinsonAttribution` recomputed the benchmark return for every asset.
+- **Importing the package printed a yahoo-finance2 deprecation notice** for
+  every user, because the package root loads `YahooAdapter`. yahoo-finance2 is
+  now loaded the first time the adapter fetches data.
+- `YahooAdapter` turned rows with null prices (halts, partial sessions) into
+  zero-priced bars; those rows are now dropped and missing open/high/low fall
+  back to the close.
+- `StatUtils.bootstrap` could read past the end of its sample array and now
+  validates its arguments.
+- The CLI reported version 3.11.0 regardless of the installed version, and
+  `meridianalgo init` pinned new projects to `^3.11.0`.
+- `examples/quantitative-strategies.ts` crashed reading a `sortinoRatio` field
+  that backtest metrics do not have.
+- `package.json` pointed `module` at a `dist/index.mjs` file that is never
+  built, which broke bundlers that honour the field. The field is removed;
+  ESM `import` continues to work through Node's CommonJS interop.
+
+### Release pipeline
+- Releases now trigger on a version bump merged to `main` rather than on a
+  pushed tag. The workflow publishes to npm, then tags and creates the GitHub
+  release with notes taken from this file. Every step checks whether its work
+  is already done, so a failed run can simply be re-run.
+- npm publishing supports trusted publishing (OIDC, no stored token, with
+  provenance) and falls back to the `NPM_TOKEN` secret. The job prints what to
+  fix when authentication fails instead of failing silently.
+
+### Tests, tooling and docs
+- 28 scripts under `tests/` named `*_test.ts` only printed values and were
+  never run by Jest or CI. They are replaced by assertion-based tests. The
+  suite grows from 330 to over 470 tests, adding coverage for the calendar,
+  math and statistics utilities, logger, stress testing, attribution,
+  performance metrics, CSV, reports, the CLI and the root exports.
+- CI runs lint and type checking (now including tests and examples) once,
+  tests on Node 18, 20, 22 and 24, and installs the packed tarball into a
+  clean project to check `require`, `import` and the `meridianalgo` binary.
+- Added Dependabot, issue and pull-request templates, `.editorconfig`,
+  `.gitattributes`, `.nvmrc` and `CITATION.cff`. `SECURITY.md` moves to the
+  repository root and now points to GitHub private vulnerability reporting
+  instead of a placeholder address.
+- New `docs/REPORTS.md`; rewritten `docs/CLI.md` (the old page and the README
+  listed commands that do not exist); CSV and calendar sections in
+  `docs/DATA.md` and `docs/UTILS.md`. Documentation examples no longer import
+  from `@meridianalgo/*` packages that were never published.
+- Removed emoji from example output.
+
 ## [3.15.0] - 2026-07-27
 
 ### Added

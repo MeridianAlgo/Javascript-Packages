@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: If you use this software in your research, please cite it as below.
+title: MeridianAlgo
+type: software
+authors:
+  - name: Meridian Algorithmic Research Team
+repository-code: https://github.com/MeridianAlgo/Javascript-Packages
+url: https://www.npmjs.com/package/meridianalgo
+license: MIT
+version: 3.16.0
+date-released: 2026-12-02
+keywords:
+  - quantitative finance
+  - backtesting
+  - options pricing
+  - risk management
+  - TypeScript

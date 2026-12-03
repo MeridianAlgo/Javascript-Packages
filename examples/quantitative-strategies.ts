@@ -12,7 +12,7 @@ import {
     Indicators,
     RegimeIndicators,
 } from '../src';
-import { TimeBasedEngine } from '../src';
+import { TimeBasedEngine, performanceReport } from '../src';
 import { Bar, Signal, Strategy } from '../src';
 
 /**
@@ -301,19 +301,19 @@ async function main() {
         });
 
         const result = await engine.run();
+        const report = performanceReport({ equity: result.equity.map((e) => e.equity) });
 
         // Display results
         console.log(`Total Return: ${(result.metrics.totalReturn * 100).toFixed(2)}%`);
         console.log(`Annualized Return: ${(result.metrics.annualizedReturn * 100).toFixed(2)}%`);
         console.log(`Sharpe Ratio: ${result.metrics.sharpeRatio.toFixed(2)}`);
-        console.log(`Sortino Ratio: ${result.metrics.sortinoRatio.toFixed(2)}`);
+        console.log(`Sortino Ratio: ${report.sortino.toFixed(2)}`);
         console.log(`Max Drawdown: ${(result.metrics.maxDrawdown * 100).toFixed(2)}%`);
         console.log(`Win Rate: ${(result.metrics.winRate * 100).toFixed(2)}%`);
         console.log(`Profit Factor: ${result.metrics.profitFactor.toFixed(2)}`);
         console.log(`Total Trades: ${result.metrics.totalTrades}`);
 
-        const calmarRatio = result.metrics.annualizedReturn / Math.abs(result.metrics.maxDrawdown);
-        console.log(`Calmar Ratio: ${calmarRatio.toFixed(2)}`);
+        console.log(`Calmar Ratio: ${report.calmar.toFixed(2)}`);
 
         console.log('\n');
     }

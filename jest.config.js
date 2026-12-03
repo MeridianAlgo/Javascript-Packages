@@ -13,7 +13,8 @@ module.exports = {
         'src/**/*.ts',
         '!src/**/*.d.ts',
         '!src/**/*.test.ts',
-        '!src/**/*.spec.ts'
+        '!src/**/*.spec.ts',
+        '!src/cli/**'
     ],
     coverageDirectory: 'coverage',
     coverageReporters: [
@@ -23,10 +24,11 @@ module.exports = {
     ],
     coverageThreshold: {
         global: {
-            branches: 10,
-            functions: 15,
-            lines: 20,
-            statements: 20
+            // Ratchet: raise these as coverage improves, never lower them.
+            branches: 50,
+            functions: 58,
+            lines: 66,
+            statements: 65
         }
     },
     testTimeout: 10000

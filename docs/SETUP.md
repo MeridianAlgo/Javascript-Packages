@@ -5,7 +5,7 @@ This guide is for developers who want to build, test, or contribute to the Merid
 ## Prerequisites
 
 - **Node.js**: Version 18.0.0 or higher.
-- **npm** or **pnpm** (preferred).
+- **npm** (the repository ships a `package-lock.json`).
 
 ## Installation
 
@@ -14,7 +14,7 @@ Clone the repository and install dependencies:
 ```bash
 git clone https://github.com/MeridianAlgo/Javascript-Packages.git
 cd Javascript-Packages
-pnpm install
+npm ci
 ```
 
 ## Build Process
@@ -22,7 +22,7 @@ pnpm install
 MeridianAlgo is written in TypeScript. To compile the project to JavaScript:
 
 ```bash
-pnpm run build
+npm run build
 ```
 
 This will:
@@ -36,14 +36,18 @@ We use **Jest** for all unit and integration tests.
 
 ```bash
 # Run all tests
-pnpm test
+npm test
 
 # Run tests in watch mode
-pnpm run test:watch
+npm run test:watch
 
 # Generate coverage report
-pnpm run test:coverage
+npm run test:coverage
 ```
+
+## Type checking
+
+`npm run typecheck` type-checks `src/`, `tests/` and `examples/`. `npm run check` runs lint, type checking and the test suite, which is what CI runs on every push.
 
 ## Linting
 
@@ -51,10 +55,10 @@ To ensure code quality and consistency:
 
 ```bash
 # Run ESLint
-pnpm run lint
+npm run lint
 
 # Automatically fix linting issues
-pnpm run lint:fix
+npm run lint:fix
 ```
 
 ## Running Examples
@@ -63,13 +67,13 @@ There are several built-in examples in the `examples/` directory to demonstrate 
 
 ```bash
 # Basic backtest demo
-pnpm run example:basic
+npm run example:basic
 
 # Advanced features (ML, etc.)
-pnpm run example:advanced
+npm run example:advanced
 
 # Risk management demo
-pnpm run example:risk
+npm run example:risk
 ```
 
 ## Project Structure

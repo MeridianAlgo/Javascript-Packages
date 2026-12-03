@@ -15,13 +15,77 @@ import {
   trendFollowing,
   meanReversion
 } from '../index';
+import { readBarsCsv } from '../data/csv';
+import { performanceReport, formatPerformanceReport, returnsFromEquity } from '../report';
 
+/** Package version, read from package.json at runtime (works from src/ and dist/). */
+function packageVersion(): string {
+  try {
+    const pkgPath = path.join(__dirname, '..', '..', 'package.json');
+    return JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version ?? '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
+const VERSION = packageVersion();
 const program = new Command();
 
 program
   .name('meridianalgo')
   .description('MeridianAlgo - Quantitative Finance Framework')
-  .version('3.11.0');
+  .version(VERSION);
+
+program
+  .command('report')
+  .description('Print a performance report for a CSV of prices or equity values')
+  .argument('<file>', 'CSV with a date column and a close/equity column')
+  .option('-b, --benchmark <file>', 'Benchmark CSV; aligned to the main file by date')
+  .option('-c, --column <name>', 'Column to use as the value series (default: close/equity)')
+  .option('--rf <rate>', 'Annual risk-free rate, e.g. 0.04', '0')
+  .option('--periods-per-year <n>', 'Observations per year (default: inferred from dates)')
+  .option('--json', 'Print the report as JSON')
+  .action((file: string, options: { benchmark?: string; column?: string; rf: string; periodsPerYear?: string; json?: boolean }) => {
+    try {
+      const columns = options.column ? { c: options.column } : undefined;
+      const bars = readBarsCsv(file, { columns });
+      if (bars.length < 2) {
+        console.error(`${file}: need at least two rows`);
+        process.exitCode = 1;
+        return;
+      }
+
+      let equity = bars.map((b) => b.c);
+      let dates = bars.map((b) => b.t);
+      let benchmarkReturns: number[] | undefined;
+
+      if (options.benchmark) {
+        const bench = readBarsCsv(options.benchmark, { columns });
+        const benchByDay = new Map(bench.map((b) => [b.t.toISOString().slice(0, 10), b.c]));
+        const keep = bars.filter((b) => benchByDay.has(b.t.toISOString().slice(0, 10)));
+        if (keep.length < 2) {
+          console.error('Main and benchmark files share fewer than two dates');
+          process.exitCode = 1;
+          return;
+        }
+        equity = keep.map((b) => b.c);
+        dates = keep.map((b) => b.t);
+        benchmarkReturns = returnsFromEquity(keep.map((b) => benchByDay.get(b.t.toISOString().slice(0, 10)) as number));
+      }
+
+      const report = performanceReport({
+        equity,
+        dates,
+        benchmarkReturns,
+        riskFreeRate: parseFloat(options.rf),
+        periodsPerYear: options.periodsPerYear ? parseFloat(options.periodsPerYear) : undefined,
+      });
+      console.log(options.json ? JSON.stringify(report, null, 2) : formatPerformanceReport(report));
+    } catch (err) {
+      console.error('Report failed:', err instanceof Error ? err.message : err);
+      process.exitCode = 1;
+    }
+  });
 
 program
   .command('backtest')
@@ -108,7 +172,7 @@ program
         build: 'tsc'
       },
       dependencies: {
-        meridianalgo: '^3.11.0'
+        meridianalgo: `^${VERSION}`
       },
       devDependencies: {
         '@types/node': '^20.0.0',

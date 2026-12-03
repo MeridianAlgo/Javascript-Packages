@@ -5,10 +5,10 @@ import {
 } from '../src';
 
 async function main() {
-  console.log('🎲 MeridianAlgo Stochastic Models Demo\n');
+  console.log('MeridianAlgo Stochastic Models Demo\n');
 
   // 1. Geometric Brownian Motion (GBM)
-  console.log('📈 Geometric Brownian Motion (GBM)');
+  console.log('Geometric Brownian Motion (GBM)');
   console.log('==================================');
   const gbm = new GBM({
     S0: 100,      // Initial price
@@ -27,7 +27,7 @@ async function main() {
   console.log();
 
   // 2. Heston Model (Stochastic Volatility)
-  console.log('🌪️ Heston Model (Stochastic Volatility)');
+  console.log('Heston Model (Stochastic Volatility)');
   console.log('=======================================');
   const heston = new Heston({
     S0: 100,
@@ -50,7 +50,7 @@ async function main() {
   console.log();
 
   // 3. Monte Carlo Simulation
-  console.log('🔢 Monte Carlo Simulation');
+  console.log('Monte Carlo Simulation');
   console.log('========================');
   const mc = new MonteCarloEngine(
     () => gbm.simulateTerminal({ paths: 1000, antithetic: true, seed: 42 }),
@@ -66,7 +66,7 @@ async function main() {
   console.log('  95% CI:', `[${result.ci95[0].toFixed(2)}, ${result.ci95[1].toFixed(2)}]`);
   console.log();
 
-  console.log('✅ Stochastic models demo complete!');
+  console.log('Stochastic models demo complete!');
 }
 
 main().catch(console.error);

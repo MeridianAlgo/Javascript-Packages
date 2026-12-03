@@ -1,6 +1,6 @@
 # Portfolio Optimization Package
 
-The `@meridianalgo/portfolio` package provides advanced tools for asset allocation and portfolio optimization.
+The portfolio module (`src/portfolio`) provides advanced tools for asset allocation and portfolio optimization.
 
 ## Optimizers
 
@@ -8,7 +8,7 @@ The `@meridianalgo/portfolio` package provides advanced tools for asset allocati
 Classic Markowitz optimization to find the tangency portfolio or minimum variance portfolio.
 
 ```typescript
-import { MeanVarianceOptimizer } from '@meridianalgo/portfolio';
+import { MeanVarianceOptimizer } from 'meridianalgo';
 
 const mvo = new MeanVarianceOptimizer({
   returns: expectedReturns, // Array of expected returns
@@ -23,7 +23,7 @@ const weights = mvo.optimize('sharpe'); // Maximize Sharpe Ratio
 Allocates capital such that each asset contributes equally to the total portfolio risk.
 
 ```typescript
-import { RiskParityOptimizer } from '@meridianalgo/portfolio';
+import { RiskParityOptimizer } from 'meridianalgo';
 
 const rp = new RiskParityOptimizer(covMatrix);
 const weights = rp.optimize();
@@ -33,7 +33,7 @@ const weights = rp.optimize();
 Modern allocation method that uses machine learning (clustering) to group similar assets and allocate based on the hierarchy.
 
 ```typescript
-import { hrpAllocate } from '@meridianalgo/portfolio';
+import { hrpAllocate } from 'meridianalgo';
 
 const weights = hrpAllocate(returnsMatrix);
 ```
@@ -42,7 +42,7 @@ const weights = hrpAllocate(returnsMatrix);
 Combines market equilibrium with investor views to produce stable, intuitive weights.
 
 ```typescript
-import { BlackLittermanModel } from '@meridianalgo/portfolio';
+import { BlackLittermanModel } from 'meridianalgo';
 
 const bl = new BlackLittermanModel({
   priorReturns: pi,
@@ -61,7 +61,7 @@ const adjustedReturns = bl.calculate();
 Optimal sizing for bets with known probabilities.
 
 ```typescript
-import { kellyBet, kellyMultiAsset } from '@meridianalgo/portfolio';
+import { kellyBet, kellyMultiAsset } from 'meridianalgo';
 
 // Single asset
 const fraction = kellyBet(0.55, 2.0); // 55% win rate, 2:1 reward/risk

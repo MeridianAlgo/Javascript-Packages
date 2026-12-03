@@ -9,7 +9,7 @@ import {
 } from '../src';
 
 async function main() {
-  console.log('📉 MeridianAlgo Yield Curve Fitting Demo\n');
+  console.log('MeridianAlgo Yield Curve Fitting Demo\n');
 
   // 1. Define market observations (Treasury yields)
   // Maturity in years, Yield as decimal
@@ -59,7 +59,7 @@ async function main() {
   console.log(`  5Y5Y Forward: ${(fwd5y5y * 100).toFixed(2)}%`);
   console.log();
 
-  console.log('✅ Yield curve demo complete!');
+  console.log('Yield curve demo complete!');
 }
 
 main().catch(console.error);

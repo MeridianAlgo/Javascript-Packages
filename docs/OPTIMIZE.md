@@ -1,6 +1,6 @@
 # Optimization Package
 
-The `@meridianalgo/optimize` package provides tools for parameter optimization, hyperparameter tuning, and strategy calibration.
+The optimize module (`src/optimize`) provides tools for parameter optimization, hyperparameter tuning, and strategy calibration.
 
 ## Optimizers
 
@@ -8,7 +8,7 @@ The `@meridianalgo/optimize` package provides tools for parameter optimization, 
 Exhaustive search over a predefined parameter space. Best for small numbers of parameters.
 
 ```typescript
-import { GridSearchOptimizer } from '@meridianalgo/optimize';
+import { GridSearchOptimizer } from 'meridianalgo';
 
 const optimizer = new GridSearchOptimizer({
   parameters: {
@@ -30,7 +30,7 @@ console.log('Best Score:', result.bestScore);
 Randomly samples the parameter space. More efficient for high-dimensional spaces than grid search.
 
 ```typescript
-import { RandomSearchOptimizer } from '@meridianalgo/optimize';
+import { RandomSearchOptimizer } from 'meridianalgo';
 
 const optimizer = new RandomSearchOptimizer({
   parameters: {

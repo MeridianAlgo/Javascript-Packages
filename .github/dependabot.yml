@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      dev-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # 2.14.0 dropped the CommonJS build, which breaks require('meridianalgo').
+      - dependency-name: yahoo-finance2
+        versions: ['>=2.14.0']
+      # Stay on the 11.x line until the CLI is tested against commander 12+.
+      - dependency-name: commander
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

@@ -2,9 +2,9 @@
 
 # MeridianAlgo
 
-### Professional-grade quantitative finance framework for JavaScript & TypeScript
+### Quantitative finance for JavaScript and TypeScript
 
-*Institutional-quality algorithmic trading, backtesting, risk management, and portfolio optimization — in a single unified package.*
+*Indicators, backtesting, risk, portfolio construction, derivatives pricing and performance reporting in one typed package.*
 
 [![NPM Version](https://img.shields.io/npm/v/meridianalgo.svg?style=flat-square&color=cb3837)](https://www.npmjs.com/package/meridianalgo)
 [![NPM Downloads](https://img.shields.io/npm/dm/meridianalgo.svg?style=flat-square&color=blue)](https://www.npmjs.com/package/meridianalgo)
@@ -12,8 +12,6 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178c6.svg?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node](https://img.shields.io/node/v/meridianalgo.svg?style=flat-square&color=339933&logo=node.js&logoColor=white)](https://nodejs.org)
 [![CI](https://img.shields.io/github/actions/workflow/status/MeridianAlgo/Javascript-Packages/ci.yml?style=flat-square&label=CI)](https://github.com/MeridianAlgo/Javascript-Packages/actions)
-[![Tests](https://img.shields.io/badge/tests-330%20passing-brightgreen.svg?style=flat-square)](https://github.com/MeridianAlgo/Javascript-Packages)
-[![Coverage](https://img.shields.io/badge/coverage-80%25%2B-brightgreen.svg?style=flat-square)](https://github.com/MeridianAlgo/Javascript-Packages)
 [![Bundle](https://img.shields.io/bundlephobia/minzip/meridianalgo?style=flat-square&label=minzip)](https://bundlephobia.com/package/meridianalgo)
 
 [Installation](#installation) · [Quick Start](#quick-start) · [Examples](#examples) · [API](#api-reference) · [Docs](./docs/INDEX.md) · [Changelog](./CHANGELOG.md)
@@ -22,13 +20,9 @@
 
 ---
 
-> **Active Development Notice:** This repository is currently being updated toward **v4.0.0**. The 3.x line is stable and production-ready — pin to a specific 3.x version (e.g. `meridianalgo@^3.15`) if you need API stability while v4 is in flight. v4 will introduce expanded ML, streaming-first indicators, and broader runtime support (Deno, Bun, browser).
-
----
-
 ## Why MeridianAlgo?
 
-Traditional JavaScript trading libraries cover indicators. MeridianAlgo covers the **entire quant stack** in one cohesive, typed, tree-shakable package:
+Most JavaScript trading libraries stop at indicators. MeridianAlgo also covers the rest of a quant workflow, from loading data to reporting results:
 
 | Capability | What's included |
 |---|---|
@@ -50,15 +44,17 @@ Traditional JavaScript trading libraries cover indicators. MeridianAlgo covers t
 | **Microstructure** | Order book mid/microprice/imbalance, quoted/effective/realized/Roll spreads, square-root + Almgren-Chriss market impact |
 | **Wealth Protection** | **CPPI** (fixed floor) and **TIPP** (ratcheting floor) dynamic strategies |
 | **Strategies** | Mean-reversion, momentum, trend-following, pairs-trading, composer for multi-strategy ensembles |
-| **Data Adapters** | Yahoo, Binance, Alpaca, Polygon — pluggable |
+| **Data Adapters** | Yahoo, Binance, Alpaca, Polygon, plus a CSV reader/writer that accepts Yahoo downloads, broker exports and pandas output |
+| **Performance Reports** | One-call tear sheet (CAGR, Sharpe, Sortino, Calmar, drawdowns, VaR/CVaR, monthly returns table, benchmark beta/alpha/capture), rolling Sharpe/volatility/beta/correlation, `meridianalgo report` CLI |
+| **Trading Calendar** | NYSE holidays with observance rules, Good Friday and Juneteenth, 1:00 PM early closes, next open/close |
 | **Execution Brokers** | Paper broker, extensible broker adapter interface |
 | **Machine Learning** | Pure-JS LSTM/GRU forward pass, walk-forward CV (expanding/rolling), feature engineering, **Gaussian HMM** (Baum-Welch + Viterbi) for regime detection, Kalman filter, ARIMA, linear regression, fractional differencing |
 | **Parameter Search** | Grid search + random search with parallelizable objective functions |
 | **Plugin System** | Drop in custom indicators, strategies, data sources, brokers |
 
-**Fully typed.** First-class TypeScript. No `any` in the public surface.
-**Zero heavy deps.** Built on native math — only `commander`, `yahoo-finance2`, `tslib` at runtime.
-**Node 18+.** ESM + CJS builds. Tree-shakable.
+**Typed.** Written in TypeScript; declarations ship with the package.
+**Small dependency tree.** Three runtime dependencies: `commander`, `tslib`, `yahoo-finance2`.
+**Node 18+.** CommonJS build that also loads with ESM `import`. CI tests Node 18, 20, 22 and 24.
 
 ---
 
@@ -122,6 +118,7 @@ npm run example:utils      # Math/stats utilities
 npm run example:quant      # Quantitative strategies
 npm run example:risk       # Risk management
 npm run example:greeks     # Higher-order Greeks & tail-risk analytics
+npm run example:report     # CSV in, tear sheet out (no network needed)
 ```
 
 ### 1. Technical Indicators
@@ -474,10 +471,18 @@ const tippPath = tippStrategy({
 ### 18. CLI
 
 ```bash
-npx meridianalgo backtest --symbol AAPL --start 2023-01-01 --end 2024-01-01 --strategy sma-crossover
-npx meridianalgo optimize --strategy momentum --grid config.json
-npx meridianalgo analyze --returns returns.csv
+# Tear sheet for any CSV with a date column and a close/equity column
+npx meridianalgo report prices.csv
+npx meridianalgo report strategy.csv --benchmark spy.csv --rf 0.04 --json
+
+# Backtest a built-in strategy on Yahoo Finance data
+npx meridianalgo backtest --symbol AAPL --start 2023-01-01 --end 2024-01-01 --strategy trend-following
+
+# Scaffold a project
+npx meridianalgo init my-strategy --template strategy
 ```
+
+See [`docs/CLI.md`](./docs/CLI.md) for every option.
 
 ### 19. Higher-Order Greeks & Tail Risk
 
@@ -560,6 +565,55 @@ fxOptionPrice({ ...eurusd, strike: 1.10, sigma: 0.085 }, 'call');
 
 See [`docs/RATES.md`](./docs/RATES.md) and [`docs/FX.md`](./docs/FX.md).
 
+### 22. CSV Data and Performance Reports
+
+```typescript
+import {
+  readBarsCsv, writeBarsCsv,
+  performanceReport, formatPerformanceReport,
+  returnsFromEquity, rollingSharpe, rollingBeta,
+} from 'meridianalgo';
+
+// Headers are matched by name: Date/Timestamp, Open, High, Low, Close, Adj Close, Volume...
+const spy = readBarsCsv('SPY.csv', { adjusted: true });
+const strat = readBarsCsv('my-strategy-equity.csv'); // columns: date,equity
+
+const report = performanceReport({
+  equity: strat.map((b) => b.c),
+  dates: strat.map((b) => b.t),
+  benchmarkReturns: returnsFromEquity(spy.map((b) => b.c)), // same dates as strat
+  riskFreeRate: 0.04,
+});
+
+report.sharpe;        // annualised; frequency inferred from the dates
+report.maxDrawdown;   // e.g. -0.183
+report.drawdowns;     // five deepest, with peak/trough/recovery dates
+report.monthly;       // year x month return table
+report.benchmark;     // beta, alpha, correlation, tracking error, capture ratios
+console.log(formatPerformanceReport(report));
+
+// Rolling 63-day metrics, NaN-padded to the input length
+const returns = returnsFromEquity(strat.map((b) => b.c));
+rollingSharpe(returns, 63, 0.04);
+rollingBeta(returns, returnsFromEquity(spy.map((b) => b.c)), 63);
+
+writeBarsCsv('SPY-clean.csv', spy, { timeFormat: 'date' });
+```
+
+See [`docs/REPORTS.md`](./docs/REPORTS.md) and [`docs/DATA.md`](./docs/DATA.md).
+
+### 23. Trading Calendar
+
+```typescript
+import { TimeUtils } from 'meridianalgo';
+
+TimeUtils.holidays(2026);                       // [{ date, name }, ...] NYSE full-day closures
+TimeUtils.isTradingDay(new Date(2026, 3, 3));   // false (Good Friday)
+TimeUtils.isEarlyClose(new Date(2025, 10, 28)); // true (day after Thanksgiving, 1:00 PM close)
+TimeUtils.nextMarketOpen(new Date());           // next 9:30 AM session start
+TimeUtils.addTradingDays(new Date(), -5);       // five sessions ago
+```
+
 ---
 
 ## API Reference
@@ -575,6 +629,15 @@ import {
 
   // Data
   YahooAdapter, BinanceAdapter, AlpacaAdapter, PolygonAdapter, DataManager,
+  readBarsCsv, writeBarsCsv, parseBarsCsv, barsToCsv,
+
+  // Reporting
+  performanceReport, formatPerformanceReport, monthlyReturns,
+  rollingSharpe, rollingVolatility, rollingBeta, rollingCorrelation,
+  returnsFromEquity, equityFromReturns, annualizedReturn, annualizedVolatility,
+
+  // Models
+  ARIMAModel, LinearRegressionModel,
 
   // Backtest
   TimeBasedEngine, FixedCommission, PercentageCommission, FixedSlippage, VolumeSlippage,
@@ -624,10 +687,10 @@ Full index at [`docs/INDEX.md`](./docs/INDEX.md).
 - [Options & Greeks](./docs/OPTIONS.md) · [Stochastic Models](./docs/STOCHASTIC.md) · [Credit](./docs/CREDIT.md) · [Yield Curves](./docs/CURVES.md) · [Fixed Income](./docs/FINANCE.md)
 - [Interest Rates & Swaps](./docs/RATES.md) · [Foreign Exchange](./docs/FX.md)
 - [Execution Algorithms](./docs/EXECUTION.md) · [Microstructure](./docs/MICROSTRUCTURE.md) · [Machine Learning](./docs/ML.md) · [Time-Series Models](./docs/MODELS.md)
-- [Data Adapters](./docs/DATA.md) · [Core](./docs/CORE.md) · [Utilities](./docs/UTILS.md) · [Types](./docs/TYPES.md) · [CLI](./docs/CLI.md)
+- [Data Adapters](./docs/DATA.md) · [Performance Reports](./docs/REPORTS.md) · [Core](./docs/CORE.md) · [Utilities](./docs/UTILS.md) · [Types](./docs/TYPES.md) · [CLI](./docs/CLI.md)
 
 **Project**
-- [Security](./docs/SECURITY.md) · [Disclaimer](./docs/DISCLAIMER.md) · [What's Next](./docs/WHATS-NEXT.md)
+- [Security](./SECURITY.md) · [Disclaimer](./docs/DISCLAIMER.md) · [What's Next](./docs/WHATS-NEXT.md)
 
 ---
 
@@ -637,7 +700,7 @@ Full index at [`docs/INDEX.md`](./docs/INDEX.md).
 src/
 ├── core/           Types, config, logger, plugin registry, errors
 ├── indicators/     100+ classic + advanced TA (momentum, volatility, volume, ML, microstructure, regime, seasonality)
-├── data/           Yahoo, Binance, Alpaca, Polygon adapters + DataManager
+├── data/           Yahoo, Binance, Alpaca, Polygon adapters, CSV I/O, DataManager
 ├── backtest/       Event-driven TimeBasedEngine + cost models
 ├── strategies/     Mean-reversion, momentum, trend, pairs, composer, position sizer
 ├── risk/           Metrics, VaR/CVaR, tail-risk, stress testing, attribution, CPPI/TIPP
@@ -655,7 +718,8 @@ src/
 ├── execution/      Execution algos (VWAP/TWAP/POV/Almgren-Chriss), paper broker
 ├── models/         ARIMA, linear regression, state-space models
 ├── optimize/       Grid + random parameter search
-├── utils/          Math, stats, time utilities
+├── report/         Tear sheets, monthly returns, rolling metrics
+├── utils/          Math, stats, NYSE calendar and time utilities
 └── cli/            Command-line interface
 ```
 
@@ -673,12 +737,13 @@ src/
 ## Testing
 
 ```bash
-npm test              # Run all tests (330 passing)
-npm run test:coverage # Coverage report
-npm run test:watch    # TDD mode
+npm test              # Jest suite
+npm run test:coverage # Coverage report (HTML in coverage/)
+npm run typecheck     # Type-check src, tests and examples
+npm run check         # Lint + typecheck + tests, the same gate CI runs
 ```
 
-Coverage targets maintained across `core/`, `indicators/`, `backtest/`, `risk/`, `strategies/`, `data/`.
+Numerical functions are tested against published reference values (Excel, textbook examples, closed-form results) rather than against their own output.
 
 ---
 
@@ -687,9 +752,9 @@ Coverage targets maintained across `core/`, `indicators/`, `backtest/`, `risk/`,
 Contributions welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md).
 
 1. Fork and clone
-2. `npm install`
+2. `npm ci`
 3. Create a feature branch
-4. `npm test && npm run lint`
+4. `npm run check`
 5. Open a PR with a clear description
 
 ---
@@ -702,13 +767,11 @@ MIT © 2026 Meridian Algorithmic Research Team. See [LICENSE](./LICENSE).
 
 ## Disclaimer
 
-**For educational and research purposes only.** Past performance is not indicative of future results. Trading financial markets involves substantial risk of loss. The authors and contributors are not responsible for any financial losses incurred through use of this software. Full text in [DISCLAIMER.md](./DISCLAIMER.md).
+**For educational and research purposes only.** Past performance is not indicative of future results. Trading financial markets involves substantial risk of loss. The authors and contributors are not responsible for any financial losses incurred through use of this software. Full text in [DISCLAIMER.md](./docs/DISCLAIMER.md).
 
 ---
 
 <div align="center">
-
-**Built by quants, for quants.**
 
 [GitHub](https://github.com/MeridianAlgo/Javascript-Packages) · [npm](https://www.npmjs.com/package/meridianalgo) · [Issues](https://github.com/MeridianAlgo/Javascript-Packages/issues)
 

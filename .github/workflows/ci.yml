@@ -5,39 +5,72 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test:
-    name: Test and Lint
+  check:
+    name: Lint and typecheck
     runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        node-version: [18.x, 20.x, 22.x]
-
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: ${{ matrix.node-version }}
-          cache: 'npm'
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
 
-      - name: Install dependencies
-        run: npm ci || npm install
-
-      - name: Lint
-        run: npm run lint --if-present
-
-      - name: Build
-        run: npm run build
-
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22, 24]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
       - name: Test
-        run: npm test -- --coverage --passWithNoTests
-
+        run: npm test -- --coverage=${{ matrix.node == 22 }}
       - name: Upload coverage
-        uses: codecov/codecov-action@v4
-        if: matrix.node-version == '20.x'
+        if: matrix.node == 22
+        uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+
+  package:
+    name: Install the packed tarball
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Pack
+        run: npm pack --pack-destination "$RUNNER_TEMP"
+      - name: Install into a clean project and import it
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir consumer && cd consumer
+          npm init -y > /dev/null
+          npm install ../meridianalgo-*.tgz
+          node -e "const m = require('meridianalgo'); if (typeof m.performanceReport !== 'function' || typeof m.Indicators.sma !== 'function') process.exit(1); console.log('CommonJS ok,', Object.keys(m).length, 'exports')"
+          node --input-type=module -e "import { parseBarsCsv, blackScholesPrice } from 'meridianalgo'; if (typeof parseBarsCsv !== 'function' || typeof blackScholesPrice !== 'function') process.exit(1); console.log('ESM ok')"
+          npx meridianalgo --version

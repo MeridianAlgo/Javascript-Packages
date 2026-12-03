@@ -1,13 +1,13 @@
 # Market Microstructure Package
 
-The `@meridianalgo/microstructure` package provides primitives for order book analysis, spread estimation, and market impact modeling.
+The microstructure module (`src/microstructure`) provides primitives for order book analysis, spread estimation, and market impact modeling.
 
 ## Order Book Primitives
 
 Analyze Level 2 market data snapshots.
 
 ```typescript
-import { OrderBook, OrderBookSnapshot } from '@meridianalgo/microstructure';
+import { OrderBook, OrderBookSnapshot } from 'meridianalgo';
 
 const snapshot: OrderBookSnapshot = {
   bids: [{ price: 99.98, size: 100 }, { price: 99.95, size: 500 }],
@@ -44,7 +44,7 @@ Models for estimating how a trade affects the market price.
 - **Linear Impact**: Simple linear relationship.
 
 ```typescript
-import { squareRootImpact } from '@meridianalgo/microstructure';
+import { squareRootImpact } from 'meridianalgo';
 
 const impact = squareRootImpact({
   size: 10000,

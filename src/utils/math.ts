@@ -12,22 +12,24 @@ export class MathUtils {
   }
   
   /**
-   * Calculate standard deviation
+   * Calculate standard deviation. With `sample = true` (the default) this is
+   * the n - 1 estimator and returns 0 for fewer than two observations.
    */
   static std(data: number[], sample: boolean = true): number {
-    if (data.length === 0) return 0;
-    const mean = this.mean(data);
-    const variance = data.reduce((sum, x) => sum + Math.pow(x - mean, 2), 0) / (sample ? data.length - 1 : data.length);
-    return Math.sqrt(variance);
+    return Math.sqrt(this.variance(data, sample));
   }
-  
+
   /**
-   * Calculate variance
+   * Calculate variance. With `sample = true` (the default) this is the n - 1
+   * estimator and returns 0 for fewer than two observations.
    */
   static variance(data: number[], sample: boolean = true): number {
-    if (data.length === 0) return 0;
+    const n = data.length;
+    if (n === 0 || (sample && n < 2)) return 0;
     const mean = this.mean(data);
-    return data.reduce((sum, x) => sum + Math.pow(x - mean, 2), 0) / (sample ? data.length - 1 : data.length);
+    let ss = 0;
+    for (const x of data) ss += (x - mean) * (x - mean);
+    return ss / (sample ? n - 1 : n);
   }
   
   /**
@@ -59,7 +61,7 @@ export class MathUtils {
    * Calculate covariance between two series
    */
   static covariance(x: number[], y: number[], sample: boolean = true): number {
-    if (x.length !== y.length || x.length === 0) return 0;
+    if (x.length !== y.length || x.length === 0 || (sample && x.length < 2)) return 0;
     
     const meanX = this.mean(x);
     const meanY = this.mean(y);
@@ -115,37 +117,51 @@ export class MathUtils {
   }
   
   /**
-   * Calculate skewness
+   * Sample skewness, bias-adjusted (the adjusted Fisher-Pearson coefficient
+   * G1, as returned by Excel's SKEW and pandas' `skew`).
    */
   static skewness(data: number[]): number {
-    if (data.length < 3) return 0;
-    
-    const mean = this.mean(data);
-    const std = this.std(data);
-    
-    if (std === 0) return 0;
-    
     const n = data.length;
-    const skew = data.reduce((sum, x) => sum + Math.pow((x - mean) / std, 3), 0) / n;
-    
-    return skew * Math.sqrt(n * (n - 1)) / (n - 2);
+    if (n < 3) return 0;
+
+    const mean = this.mean(data);
+    let m2 = 0;
+    let m3 = 0;
+    for (const x of data) {
+      const d = x - mean;
+      m2 += d * d;
+      m3 += d * d * d;
+    }
+    m2 /= n;
+    m3 /= n;
+    if (m2 === 0) return 0;
+
+    const g1 = m3 / Math.pow(m2, 1.5);
+    return (g1 * Math.sqrt(n * (n - 1))) / (n - 2);
   }
-  
+
   /**
-   * Calculate kurtosis (excess kurtosis)
+   * Sample excess kurtosis, bias-adjusted (G2, as returned by Excel's KURT
+   * and pandas' `kurt`). A normal distribution scores about 0.
    */
   static kurtosis(data: number[]): number {
-    if (data.length < 4) return 0;
-    
-    const mean = this.mean(data);
-    const std = this.std(data);
-    
-    if (std === 0) return 0;
-    
     const n = data.length;
-    const kurt = data.reduce((sum, x) => sum + Math.pow((x - mean) / std, 4), 0) / n;
-    
-    return ((n + 1) * kurt - 3 * (n - 1)) * (n - 1) / ((n - 2) * (n - 3));
+    if (n < 4) return 0;
+
+    const mean = this.mean(data);
+    let m2 = 0;
+    let m4 = 0;
+    for (const x of data) {
+      const d2 = (x - mean) * (x - mean);
+      m2 += d2;
+      m4 += d2 * d2;
+    }
+    m2 /= n;
+    m4 /= n;
+    if (m2 === 0) return 0;
+
+    const g2 = m4 / (m2 * m2) - 3;
+    return (((n + 1) * g2 + 6) * (n - 1)) / ((n - 2) * (n - 3));
   }
   
   /**

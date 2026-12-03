@@ -1,91 +1,66 @@
 # Contributing to MeridianAlgo
 
-Thank you for your interest in contributing to MeridianAlgo! This document provides guidelines for contributing to the project.
+Bug reports, fixes and new models are welcome. This page covers how to get set up, what a good change looks like, and how releases work.
 
-## Getting Started
-
-1. Fork the repository
-2. Clone your fork: `git clone https://github.com/your-username/meridianalgo.git`
-3. Install dependencies: `pnpm install`
-4. Create a branch: `git checkout -b feature/your-feature-name`
-
-## Development Workflow
-
-### Building
+## Setup
 
 ```bash
-# Build the package
-pnpm build
+git clone https://github.com/<you>/Javascript-Packages.git
+cd Javascript-Packages
+npm ci
+npm run check   # lint + typecheck + tests
 ```
 
-### Testing
+Node 20 or newer is recommended for development (`.nvmrc` pins 22). The published package supports Node 18 and up, and CI tests 18, 20, 22 and 24.
 
-```bash
-# Run all tests
-pnpm test
-```
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Compile `src/` to `dist/` |
+| `npm test` | Run the Jest suite |
+| `npm run test:coverage` | Tests with a coverage report in `coverage/` |
+| `npm run typecheck` | Type-check `src/`, `tests/` and `examples/` |
+| `npm run lint` / `lint:fix` | ESLint |
+| `npm run check` | Everything CI checks |
+| `npm run example:<name>` | Run an example from `examples/` |
 
-### Linting
+## Making a change
 
-```bash
-# Lint the source code
-pnpm lint
-```
+1. Branch from `main`.
+2. Put code in the matching module under `src/` and export it from that module's `index.ts`. If it should be importable from `meridianalgo` directly, make sure `src/index.ts` re-exports it.
+3. Add tests in `tests/<topic>.test.ts`. Only files ending in `.test.ts` are run.
+4. Document public functions with a short JSDoc comment and update the relevant page in `docs/`.
+5. Add a line to `CHANGELOG.md` under an `Unreleased` heading (or the next version).
+6. Run `npm run check` and open a pull request.
 
-## Adding New Features
+## Tests for numerical code
 
-1. Implement functionality in `src/` under the appropriate module (e.g., `src/indicators/`).
-2. Export public API in `src/index.ts`.
-3. Add tests in a `*.test.ts` file alongside your code.
-4. Update documentation in the `docs/` folder.
+Test against values that come from somewhere other than the code under test:
 
+- closed-form results (put-call parity, in-out barrier parity, a constant series has zero volatility),
+- published examples (Excel documentation, textbook tables, the original paper),
+- an independent slow implementation (for example, recompute a rolling window naively and compare).
 
-## Testing Guidelines
+State the source in a comment next to the expected value. Use seeded generators (`mulberry32`, `normalRng`) for anything random so tests are reproducible.
 
-- Write unit tests for all new functionality
-- Aim for high test coverage
-- Use descriptive test names
-- Test edge cases and error conditions
-- Mock external dependencies
+## Style
 
-Example:
-```typescript
-describe('MyClass', () => {
-  it('should calculate correctly', () => {
-    const instance = new MyClass();
-    const result = instance.calculate([1, 2, 3]);
-    expect(result).toEqual([expected]);
-  });
+- TypeScript, no new runtime dependencies without discussion.
+- Functions that take series accept `readonly number[]` and return new arrays.
+- Rolling outputs are the same length as the input, padded with `NaN`.
+- Throw `RangeError` or a `MeridianError` subclass with a message that says what was wrong, rather than returning `NaN` silently for invalid arguments.
 
-  it('should handle edge cases', () => {
-    const instance = new MyClass();
-    expect(() => instance.calculate([])).toThrow();
-  });
-});
-```
+## Releasing (maintainers)
 
-## Documentation
+Releases are automated by `.github/workflows/release.yml`:
 
-- Update README.md for user-facing changes
-- Add JSDoc comments for public APIs
-- Include code examples where appropriate
-- Update API reference in docs/
+1. Move the `Unreleased` changelog entries under a new `## [X.Y.Z] - YYYY-MM-DD` heading.
+2. Bump `version` in `package.json` (and `package-lock.json`, via `npm version X.Y.Z --no-git-tag-version`).
+3. Merge to `main`.
 
-## Questions?
+The workflow notices that the version is not on npm yet, runs the tests, publishes with a provenance attestation, tags the commit `vX.Y.Z` and creates a GitHub release from the changelog section. If a step fails, fix the cause and re-run the workflow from the Actions tab; steps that already succeeded are skipped.
 
-- Check existing issues and discussions
-- Open a new issue for bugs or feature requests
-- Join our GitHub Discussions for questions
+npm publishing uses trusted publishing (OIDC) when it is configured for the package on npmjs.com, and falls back to an `NPM_TOKEN` repository secret otherwise.
 
-## Code of Conduct
+## Code of conduct
 
-- Be respectful and professional
-- Welcome newcomers
-- Focus on constructive feedback
-- Help others learn and grow
-
-## License
-
-By contributing, you agree that your contributions will be licensed under the MIT License.
-
-Thank you for contributing to MeridianAlgo!
+See [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md). By contributing you agree that your work is released under the MIT License.

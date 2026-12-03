@@ -2,17 +2,14 @@
  * Statistical utilities
  */
 
+import { standardNormalCdf } from './normal';
+
 export class StatUtils {
   /**
-   * Standard normal cumulative distribution function
+   * Standard normal cumulative distribution function (double precision).
    */
   static normalCDF(x: number): number {
-    // Approximation using error function
-    const t = 1 / (1 + 0.2316419 * Math.abs(x));
-    const d = 0.3989423 * Math.exp(-x * x / 2);
-    const prob = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
-    
-    return x > 0 ? 1 - prob : prob;
+    return standardNormalCdf(x);
   }
   
   /**
@@ -190,33 +187,38 @@ export class StatUtils {
   }
   
   /**
-   * Bootstrap confidence interval
+   * Percentile bootstrap confidence interval for a statistic.
+   *
+   * Pass `rng` (a uniform [0, 1) generator such as `mulberry32(seed)`) for
+   * reproducible results; it defaults to `Math.random`.
    */
   static bootstrap(
     data: number[],
     statistic: (sample: number[]) => number,
     nBootstrap: number = 1000,
-    confidence: number = 0.95
+    confidence: number = 0.95,
+    rng: () => number = Math.random
   ): { lower: number; upper: number; mean: number } {
-    const bootstrapStats: number[] = [];
-    
+    if (data.length === 0) throw new Error('bootstrap requires at least one observation');
+    if (!(nBootstrap >= 1)) throw new Error('nBootstrap must be at least 1');
+    if (!(confidence > 0 && confidence < 1)) throw new Error('confidence must be in (0, 1)');
+
+    const bootstrapStats: number[] = new Array(nBootstrap);
+    const sample: number[] = new Array(data.length);
+
     for (let i = 0; i < nBootstrap; i++) {
-      // Resample with replacement
-      const sample: number[] = [];
       for (let j = 0; j < data.length; j++) {
-        const index = Math.floor(Math.random() * data.length);
-        sample.push(data[index]);
+        sample[j] = data[Math.floor(rng() * data.length)];
       }
-      
-      bootstrapStats.push(statistic(sample));
+      bootstrapStats[i] = statistic(sample.slice());
     }
-    
+
     bootstrapStats.sort((a, b) => a - b);
-    
+
     const alpha = 1 - confidence;
-    const lowerIndex = Math.floor(nBootstrap * alpha / 2);
-    const upperIndex = Math.floor(nBootstrap * (1 - alpha / 2));
-    
+    const lowerIndex = Math.min(nBootstrap - 1, Math.floor(nBootstrap * alpha / 2));
+    const upperIndex = Math.min(nBootstrap - 1, Math.floor(nBootstrap * (1 - alpha / 2)));
+
     return {
       lower: bootstrapStats[lowerIndex],
       upper: bootstrapStats[upperIndex],

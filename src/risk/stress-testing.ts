@@ -4,9 +4,21 @@
 
 import { Position } from '../core';
 
+/**
+ * Current value of a position: its `marketValue` when set, otherwise
+ * quantity times average price.
+ */
+function positionValue(position: Position): number {
+  if (typeof position.marketValue === 'number' && Number.isFinite(position.marketValue) && position.marketValue !== 0) {
+    return position.marketValue;
+  }
+  return position.qty * position.avgPrice;
+}
+
 export class StressTesting {
   /**
-   * Scenario analysis
+   * Scenario analysis: apply a return shock per symbol to each position's
+   * current value. Symbols missing from `shocks` are left unchanged.
    */
   static scenario(
     portfolio: Position[],
@@ -18,12 +30,12 @@ export class StressTesting {
     
     for (const position of portfolio) {
       const shock = shocks[position.symbol] || 0;
-      const positionPnl = position.qty * position.avgPrice * shock;
-      const positionNewValue = position.qty * position.avgPrice * (1 + shock);
-      
+      const value = positionValue(position);
+      const positionPnl = value * shock;
+
       totalPnl += positionPnl;
-      newValue += positionNewValue;
-      breakdown[position.symbol] = positionPnl;
+      newValue += value + positionPnl;
+      breakdown[position.symbol] = (breakdown[position.symbol] || 0) + positionPnl;
     }
     
     return { pnl: totalPnl, newValue, breakdown };
@@ -40,7 +52,11 @@ export class StressTesting {
   }
   
   /**
-   * Monte Carlo stress test
+   * Monte Carlo stress test with correlated normal returns.
+   *
+   * `correlations` is ordered like `portfolio`. `var95` is the 5th percentile
+   * P&L (a negative number for a loss) and `cvar95` the mean of all scenarios
+   * at or below it. Pass a seeded `rng` (uniform [0, 1)) for reproducible runs.
    */
   static monteCarlo(
     portfolio: Position[],
@@ -48,7 +64,8 @@ export class StressTesting {
     volatilities: Record<string, number>,
     correlations: number[][],
     simulations: number,
-    horizon: number
+    horizon: number,
+    rng: () => number = Math.random
   ): {
     scenarios: number[];
     var95: number;
@@ -56,35 +73,38 @@ export class StressTesting {
     worstCase: number;
     bestCase: number;
   } {
+    if (!(simulations >= 1)) throw new Error('simulations must be at least 1');
     const symbols = portfolio.map(p => p.symbol);
+    if (correlations.length !== symbols.length) {
+      throw new Error('correlations must be an n x n matrix ordered like portfolio');
+    }
+    const L = this.choleskyDecomposition(correlations);
     const scenarios: number[] = [];
-    
+
     for (let sim = 0; sim < simulations; sim++) {
-      // Generate correlated random returns
       const randomReturns = this.generateCorrelatedReturns(
         symbols,
         meanReturns,
         volatilities,
-        correlations,
-        horizon
+        L,
+        horizon,
+        rng
       );
-      
-      // Calculate portfolio PnL
+
       let pnl = 0;
-      for (const position of portfolio) {
-        const ret = randomReturns[position.symbol] || 0;
-        pnl += position.qty * position.avgPrice * ret;
+      for (let i = 0; i < portfolio.length; i++) {
+        pnl += positionValue(portfolio[i]) * randomReturns[i];
       }
-      
+
       scenarios.push(pnl);
     }
-    
+
     scenarios.sort((a, b) => a - b);
-    
+
     const var95Index = Math.floor(simulations * 0.05);
     const var95 = scenarios[var95Index];
-    
-    const tailScenarios = scenarios.slice(0, var95Index);
+
+    const tailScenarios = scenarios.slice(0, var95Index + 1);
     const cvar95 = tailScenarios.reduce((a, b) => a + b, 0) / tailScenarios.length;
     
     return {
@@ -103,20 +123,17 @@ export class StressTesting {
     symbols: string[],
     meanReturns: Record<string, number>,
     volatilities: Record<string, number>,
-    correlations: number[][],
-    horizon: number
-  ): Record<string, number> {
+    L: number[][],
+    horizon: number,
+    rng: () => number
+  ): number[] {
     const n = symbols.length;
-    
-    // Generate independent normal variables
+
     const z: number[] = [];
     for (let i = 0; i < n; i++) {
-      z.push(this.randomNormal());
+      z.push(this.randomNormal(rng));
     }
-    
-    // Apply Cholesky decomposition (simplified - assumes correlation matrix is valid)
-    const L = this.choleskyDecomposition(correlations);
-    
+
     // Transform to correlated variables
     const correlatedZ: number[] = [];
     for (let i = 0; i < n; i++) {
@@ -127,16 +144,15 @@ export class StressTesting {
       correlatedZ.push(sum);
     }
     
-    // Convert to returns
-    const returns: Record<string, number> = {};
+    const returns: number[] = new Array(n);
     for (let i = 0; i < n; i++) {
       const symbol = symbols[i];
       const mean = meanReturns[symbol] || 0;
       const vol = volatilities[symbol] || 0;
-      
-      returns[symbol] = mean * horizon + vol * Math.sqrt(horizon) * correlatedZ[i];
+
+      returns[i] = mean * horizon + vol * Math.sqrt(horizon) * correlatedZ[i];
     }
-    
+
     return returns;
   }
   
@@ -171,9 +187,9 @@ export class StressTesting {
   /**
    * Random normal variable
    */
-  private static randomNormal(): number {
-    const u1 = Math.random();
-    const u2 = Math.random();
+  private static randomNormal(rng: () => number): number {
+    const u1 = Math.max(rng(), 1e-12);
+    const u2 = rng();
     return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
   }
 }

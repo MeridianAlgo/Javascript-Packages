@@ -1,9 +1,8 @@
 {
   "name": "meridianalgo",
-  "version": "3.15.0",
+  "version": "3.16.0",
   "description": "Professional-grade quantitative finance framework for JavaScript/TypeScript - algorithmic trading, backtesting, risk management, and portfolio optimization",
   "main": "dist/index.js",
-  "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
   "bin": {
     "meridianalgo": "dist/cli/index.js"
@@ -28,7 +27,10 @@
     "market-microstructure",
     "options-pricing",
     "derivatives",
-    "financial-modeling"
+    "financial-modeling",
+    "csv",
+    "tearsheet",
+    "performance-report"
   ],
   "author": "Meridian Algorithmic Research Team",
   "license": "MIT",
@@ -46,11 +48,14 @@
   },
   "scripts": {
     "build": "rimraf dist && tsc && tsc-alias",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.eslint.json",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "lint": "eslint src tests examples",
     "lint:fix": "eslint src tests examples --fix",
+    "check": "npm run lint && npm run typecheck && npm test",
+    "prepublishOnly": "npm run build",
     "clean": "rimraf dist node_modules",
     "example:basic": "ts-node examples/basic-backtest.ts",
     "example:advanced": "ts-node examples/advanced-features.ts",
@@ -60,7 +65,7 @@
     "example:greeks": "ts-node examples/higher-order-greeks-and-tail-risk.ts",
     "example:rates": "ts-node examples/rates-and-fx.ts",
     "example:exotics": "ts-node examples/exotic-options.ts",
-    "test:manual": "ts-node tests/comprehensive_manual_test.ts"
+    "example:report": "ts-node examples/performance-report.ts"
   },
   "dependencies": {
     "commander": "^11.1.0",

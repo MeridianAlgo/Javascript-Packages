@@ -17,10 +17,10 @@ export class PerformanceAttribution {
     
     for (const [factorName, factorSeries] of Object.entries(factorReturns)) {
       if (factorSeries.length !== returns.length) continue;
-      
-      // Simple regression: return = alpha + beta * factor
-      const beta = MathUtils.covariance(returns, factorSeries) / MathUtils.variance(factorSeries);
-      exposures[factorName] = beta;
+
+      // Univariate regression per factor: return = alpha + beta * factor
+      const variance = MathUtils.variance(factorSeries);
+      exposures[factorName] = variance > 0 ? MathUtils.covariance(returns, factorSeries) / variance : 0;
     }
     
     return exposures;
@@ -48,17 +48,16 @@ export class PerformanceAttribution {
       ...Object.keys(portfolioWeights),
       ...Object.keys(benchmarkWeights)
     ]);
-    
+
+    const benchmarkReturn = Object.entries(benchmarkWeights)
+      .reduce((sum, [s, w]) => sum + w * (benchmarkReturns[s] || 0), 0);
+
     for (const symbol of allSymbols) {
       const pw = portfolioWeights[symbol] || 0;
       const pr = portfolioReturns[symbol] || 0;
       const bw = benchmarkWeights[symbol] || 0;
       const br = benchmarkReturns[symbol] || 0;
-      
-      // Calculate benchmark return
-      const benchmarkReturn = Object.entries(benchmarkWeights)
-        .reduce((sum, [s, w]) => sum + w * (benchmarkReturns[s] || 0), 0);
-      
+
       // Allocation effect
       allocation += (pw - bw) * (br - benchmarkReturn);
       
@@ -107,11 +106,10 @@ export class PerformanceAttribution {
     const totalValue = positions.reduce((sum, p) => sum + p.marketValue, 0);
     const weights: number[] = [];
     const contributions: Record<string, number> = {};
-    
-    // Build weight vector
+
     for (const symbol of symbols) {
       const position = positions.find(p => p.symbol === symbol);
-      weights.push(position ? position.marketValue / totalValue : 0);
+      weights.push(position && totalValue !== 0 ? position.marketValue / totalValue : 0);
     }
     
     // Calculate portfolio variance
